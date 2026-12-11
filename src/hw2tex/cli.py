@@ -5,8 +5,12 @@ from __future__ import annotations
 import argparse
 import sys
 import zipfile
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+
+import pymupdf as fitz
 
 from hw2tex.config import BookConfig, load_config
 from hw2tex.extract import NoTextLayerError, crop_region, read_pdf
@@ -34,30 +38,67 @@ def main(argv: list[str] | None = None) -> int:
     if args.page_offset is not None:
         config = config.with_offset(args.page_offset)
 
-    try:
-        homework = read_pdf(args.homework, page_offset=0)
-        index = index_textbook(args.textbook, config)
-    except NoTextLayerError as exc:
-        print(str(exc), file=sys.stderr)
-        return 2
+    # read_pdf and crop_region each call fitz.open. Hold one document per path
+    # until this command finishes so the textbook is not reopened for every crop.
+    with _reuse_open_pdfs():
+        try:
+            homework = read_pdf(args.homework, page_offset=0)
+            index = index_textbook(args.textbook, config)
+        except NoTextLayerError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
 
-    parsed = parse_refs(homework.text, config)
-    resolved = resolve_refs(parsed.refs, index, local_bodies=parsed.local_bodies)
-    report = _report(parsed.unresolved, resolved)
-    if args.dry_run:
-        print(_dry_run(resolved, parsed.unresolved), end="")
+        parsed = parse_refs(homework.text, config)
+        resolved = resolve_refs(parsed.refs, index, local_bodies=parsed.local_bodies)
+        report = _report(parsed.unresolved, resolved)
+        if args.dry_run:
+            print(_dry_run(resolved, parsed.unresolved), end="")
+            print(report, end="")
+            return 0
+
+        if args.images:
+            _crop_all(index, resolved, args.out / "figures")
+        tex = render_latex(resolved, parsed=parsed)
+        args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / "main.tex").write_text(tex, encoding="utf-8")
+        if args.zip:
+            _write_zip(args.out, args.out.parent / f"{args.out.name}.zip")
         print(report, end="")
         return 0
 
-    if args.images:
-        _crop_all(index, resolved, args.out / "figures")
-    tex = render_latex(resolved, parsed=parsed)
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "main.tex").write_text(tex, encoding="utf-8")
-    if args.zip:
-        _write_zip(args.out, args.out.parent / f"{args.out.name}.zip")
-    print(report, end="")
-    return 0
+
+@contextmanager
+def _reuse_open_pdfs() -> Iterator[None]:
+    """Return the same PyMuPDF document for repeated opens of one path."""
+    real_open = fitz.open
+    held: dict[Path, fitz.Document] = {}
+    closers: list[Callable[[], None]] = []
+
+    def open_once(*args, **kwargs):
+        if kwargs or len(args) != 1 or not isinstance(args[0], (str, Path)):
+            return real_open(*args, **kwargs)
+        key = Path(args[0]).expanduser().resolve()
+        document = held.get(key)
+        if document is not None:
+            return document
+        document = real_open(args[0])
+        held[key] = document
+        original_close = document.close
+
+        def ignore_close(*_args, **_kwargs) -> None:
+            return None
+
+        document.close = ignore_close  # type: ignore[method-assign]
+        closers.append(original_close)
+        return document
+
+    fitz.open = open_once  # type: ignore[assignment]
+    try:
+        yield
+    finally:
+        fitz.open = real_open  # type: ignore[assignment]
+        for close in reversed(closers):
+            close()
 
 
 def _crop_all(index: TextbookIndex, resolved: list[ResolvedProblem], figures: Path) -> None:
