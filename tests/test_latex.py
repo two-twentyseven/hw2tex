@@ -30,16 +30,18 @@ def test_cli_reads_both_pdfs_and_is_deterministic(fixtures, sentences, tmp_path:
     right = (second / "main.tex").read_bytes()
     assert left == right
     text = left.decode("utf-8")
-    assert r"\documentclass{article}" in text
-    assert r"\usepackage{amsmath}" in text
-    assert r"\usepackage{amssymb}" in text
+    assert r"\documentclass[11pt]{article}" in text
+    assert r"\usepackage{amsmath,amssymb}" in text
+    assert r"\usepackage{booktabs}" in text
     assert r"\usepackage{graphicx}" in text
     assert "margin=1in" in text
-    assert r"\begin{solution}" in text
+    assert r"\maketitle" in text
+    assert r"\sol" in text
+    assert r"\begin{solution}" not in text
     assert sentences.QUESTION_911 in text
     assert sentences.EXAMPLE_911 in text
     assert sentences.EXAMPLE_912 not in text
-    assert r"\textbf{[Problem not found]}" in text
+    assert "Problem not found." in text
     assert "% UNRESOLVED:" in text
     assert any(path.suffix == ".png" and path.stat().st_size > 200 for path in first.rglob("*.png"))
 
@@ -61,7 +63,9 @@ def test_unresolved_placeholder_without_a_pdf() -> None:
     item = ResolvedProblem(ref, "unresolved", None, [], [], "")
     text = render_latex([item])
     assert "% UNRESOLVED: 9.1.2" in text
-    assert r"\textbf{[Problem not found]}" in text
+    assert r"\section*{Problem 1 (9.1.2)}" in text
+    assert "Problem not found." in text
+    assert r"\sol" in text
 
 
 def test_overleaf_sheet_matches_golden_layout() -> None:
@@ -71,18 +75,31 @@ def test_overleaf_sheet_matches_golden_layout() -> None:
     assert first == second
     golden = Path(__file__).parent.joinpath("golden", "main.tex").read_text(encoding="utf-8")
     assert first == golden
-    assert r"\fancyhead[R]{Homework 2}" in first
-    assert r"Name: \underline{\hspace{4cm}}" in first
+    assert r"\title{Homework 2\\ Synthetic Algebra}" in first
+    assert r"\author{Your Name}" in first
+    assert r"\date{Due Friday}" in first
+    assert r"\maketitle" in first
+    assert r"\section*{Problem 1 (3.2.5 (a, b))}" in first
+    assert r"\section*{Problem 2 (9.9.4)}" in first
+    assert r"\section*{Problem 3 (Section banana: 5)}" in first
     assert r"\includegraphics[width=\linewidth]{figures/p3-2-5.png}" in first
-    assert r"\begin{enumerate}[label={(\alph*)}" in first
-    assert r"\item[(a)]" in first
-    assert r"\item[(b)]" in first
-    assert "Referenced theorem 2.1" in first
-    assert "Data table 4.2" in first
+    assert "figures/table-4-2.png" not in first
+    assert r"\begin{center}" in first
+    assert r"\tabtitle{Table 4.2}" in first
+    assert r"\begin{tabular}{cc}" in first
+    assert r"\toprule" in first
+    assert r"\midrule" in first
+    assert r"\bottomrule" in first
+    assert "(a) Use the first bound carefully." in first
+    assert "(b) Use the second bound." in first
+    assert "Theorem 2.1 (Mean)" in first
+    assert r"\sol" in first
+    assert r"\begin{solution}" not in first
     assert "% TODO: check against figure" in first
     assert "% SOURCE: Textbook p. 123, Section 3.2, Problem 5" in first
     assert "NEAR_TEXT_MUST_NOT_APPEAR" not in first
     assert "Do (a) and (b) only" in first
+    assert "Problem not found." in first
 
 
 def _layout_document() -> str:

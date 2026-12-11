@@ -52,19 +52,19 @@ _UNICODE = {
 
 _LINE_PART = re.compile(r"^\s*\(([a-z])\)\s*(.*)$", re.I)
 _INLINE_PART = re.compile(r"(?<![\w])\(([a-z])\)\s+", re.I)
-_FIGURE_KINDS = {"figure", "image", "drawing", "region", "graphic", "plot"}
+_FIGURE_KINDS = {"figure", "image", "drawing", "graphic", "plot"}
+_TABLE_KINDS = {"table", "data"}
+_NUMBER_ONLY_ROLES = {"problem", "exercise", "question"}
 _BLOCK_TITLES = {
-    "theorem": "Referenced theorem",
-    "lemma": "Referenced lemma",
-    "definition": "Referenced definition",
-    "corollary": "Referenced corollary",
-    "table": "Data table",
-    "data": "Data table",
-    "exercise": "Referenced exercise",
-    "question": "Referenced question",
-    "problem": "Referenced problem",
-    "example": "Referenced example",
-    "tryit": "Referenced try it",
+    "theorem": "Theorem",
+    "lemma": "Lemma",
+    "definition": "Definition",
+    "corollary": "Corollary",
+    "exercise": "Exercise",
+    "question": "Question",
+    "problem": "Problem",
+    "example": "Example",
+    "tryit": "Try It",
 }
 _SPECIALS = {
     "\\": r"\textbackslash{}",
@@ -120,66 +120,54 @@ def render_latex(
     heading = title or (parsed.title if parsed and parsed.title else "Homework")
     due = parsed.due if parsed and parsed.due else "Due date"
     lines = [
-        r"\documentclass{article}",
-        r"\usepackage{amsmath}",
-        r"\usepackage{amssymb}",
-        r"\usepackage{amsthm}",
-        r"\usepackage{enumitem}",
-        r"\usepackage{graphicx}",
+        r"\documentclass[11pt]{article}",
         r"\usepackage[margin=1in]{geometry}",
-        r"\usepackage{fancyhdr}",
-        r"% Extracted text is unchecked. Compare odd spots with the figure crop.",
-        r"\setlength{\parindent}{0pt}",
-        r"\setlength{\parskip}{0.45em}",
-        r"\pagestyle{fancy}",
-        r"\fancyhf{}",
-        r"\fancyhead[L]{" + escape_latex(course) + "}",
-        r"\fancyhead[R]{" + escape_latex(heading) + "}",
-        r"\fancyfoot[C]{\thepage}",
-        r"\renewcommand{\headrulewidth}{0.4pt}",
-        r"\setlength{\headheight}{14.5pt}",
-        r"\newenvironment{solution}{%",
-        r"  \par\medskip",
-        r"  \noindent\rule{\linewidth}{0.4pt}\par\nopagebreak",
-        r"  \noindent\textbf{Solution}\par\nopagebreak",
-        r"  \begin{quote}",
-        r"}{%",
-        r"  \end{quote}",
-        r"  \noindent\rule{\linewidth}{0.4pt}\par",
-        r"}",
+        r"\usepackage{amsmath,amssymb}",
+        r"\usepackage{booktabs}",
+        r"\usepackage{array}",
+        r"\usepackage{graphicx}",
+        "",
+        r"\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }",
+        r"\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}",
+        r"\renewcommand{\arraystretch}{1.1}",
+        "",
+        r"\title{" + escape_latex(heading) + r"\\ " + escape_latex(course) + "}",
+        r"\author{Your Name}",
+        _date_line(due),
+        "",
         r"\begin{document}",
-        r"\begin{center}",
-        r"{\large " + escape_latex(course) + r"}\\[0.7em]",
-        r"{\Large " + escape_latex(heading) + r"}\\[0.55em]",
-        r"Due: " + escape_latex(due),
-        r"\end{center}",
-        r"\noindent Name: \underline{\hspace{4cm}}\hfill ID: \underline{\hspace{4cm}}",
-        r"\par\medskip",
-        r"\noindent\rule{\linewidth}{0.4pt}",
+        r"\maketitle",
         "",
     ]
+    number = 1
     for item in items:
-        _append_problem(item, lines)
+        _append_problem(item, lines, number)
+        number += 1
         lines.append("")
     if parsed is not None:
         for raw in parsed.unresolved:
-            lines.append(r"\section*{Unresolved reference}")
-            lines.append(f"% UNRESOLVED: {escape_latex(raw)}")
-            lines.append(r"\textbf{[Problem not found]}")
-            lines.append("")
-            lines.append(r"\begin{solution}")
-            lines.append("  % Write your solution here.")
-            lines.append(r"\end{solution}")
-            lines.append(r"\bigskip")
+            _append_missing(raw, lines, number)
+            number += 1
             lines.append("")
     lines.append(r"\end{document}")
     lines.append("")
     return "\n".join(lines)
 
 
-def _append_problem(item: ResolvedProblem, lines: list[str]) -> None:
+def _date_line(due: str) -> str:
+    text = due.strip() or "Due date"
+    if not text.lower().startswith("due"):
+        text = f"Due {text}"
+    return r"\date{" + escape_latex(text) + "}"
+
+
+def _append_problem(item: ResolvedProblem, lines: list[str], number: int) -> None:
+    lines.append("%--------------------------------------------------")
     lines.append(f"% SOURCE: {_source(item)}")
-    lines.append(rf"\section*{{{escape_latex(_heading(item))}}}")
+    if item.ref.parts:
+        requested = ", ".join(f"({part})" for part in item.ref.parts)
+        lines.append(f"% Parts requested: {requested}")
+    body = ""
     if item.status == "unresolved":
         lines.append(f"% UNRESOLVED: {escape_latex(item.ref.raw)}")
         if item.near:
@@ -187,28 +175,41 @@ def _append_problem(item: ResolvedProblem, lines: list[str]) -> None:
                 f"{obj.role} {'.'.join(obj.numbers)} PDF p. {obj.page}" for obj in item.near
             )
             lines.append(f"% NEAR: {escape_latex(near)}")
-        lines.append(r"\textbf{[Problem not found]}")
     else:
         body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
-        if item.ref.parts:
-            requested = ", ".join(f"({part})" for part in item.ref.parts)
-            lines.append(f"% Parts requested: {requested}")
         if _needs_todo(item, body):
             lines.append("% TODO: check against figure")
+    lines.append(rf"\section*{{{escape_latex(_section_heading(item, number))}}}")
+    if item.status == "unresolved":
+        lines.append(r"\noindent Problem not found.")
+    else:
         if body.strip():
             lines.extend(_render_body(body))
-        figures = [attachment for attachment in item.attachments if _is_figure(attachment)]
+        visible = [
+            attachment
+            for attachment in item.attachments
+            if (attachment.kind or "").lower() != "region"
+        ]
+        figures = [attachment for attachment in visible if _is_figure(attachment)]
         figure_ids = {id(attachment) for attachment in figures}
-        others = [attachment for attachment in item.attachments if id(attachment) not in figure_ids]
+        others = [attachment for attachment in visible if id(attachment) not in figure_ids]
         for attachment in figures:
             lines.extend(_render_figure(attachment))
         for attachment in others:
             lines.extend(_render_block(attachment))
     lines.append("")
-    lines.append(r"\begin{solution}")
-    lines.append("  % Write your solution here.")
-    lines.append(r"\end{solution}")
-    lines.append(r"\bigskip")
+    lines.append(r"\sol")
+
+
+def _append_missing(raw: str, lines: list[str], number: int) -> None:
+    """Keep a citation that never became a problem ref on the sheet."""
+    label = escape_latex(raw.strip() or "unresolved")
+    lines.append("%--------------------------------------------------")
+    lines.append(f"% UNRESOLVED: {label}")
+    lines.append(rf"\section*{{{escape_latex(f'Problem {number} ({raw.strip() or "unresolved"})')}}}")
+    lines.append(r"\noindent Problem not found.")
+    lines.append("")
+    lines.append(r"\sol")
 
 
 def _needs_todo(item: ResolvedProblem, body: str) -> bool:
@@ -227,13 +228,14 @@ def _render_body(text: str) -> list[str]:
     if split is None:
         return _prose_lines(text, wrap=True)
     intro, parts = split
-    rows = [r"\begin{enumerate}[label={(\alph*)}, leftmargin=2.25em, itemsep=0.4em, topsep=0.4em]"]
+    rows: list[str] = []
+    if intro.strip():
+        rows.extend(_prose_lines(intro, wrap=True))
     for letter, part in parts:
-        rows.extend(_prefix_first(r"\item[(" + letter + ")] ", _prose_lines(part, wrap=True)))
-    rows.append(r"\end{enumerate}")
-    if not intro.strip():
-        return rows
-    return [*_prose_lines(intro, wrap=True), "", *rows]
+        if rows:
+            rows.append("")
+        rows.extend(_prefix_first(f"({letter}) ", _prose_lines(part, wrap=True)))
+    return rows
 
 
 def _prefix_first(prefix: str, prose: list[str]) -> list[str]:
@@ -323,7 +325,7 @@ def _is_figure(attachment: Attachment) -> bool:
     kind = (attachment.kind or "").lower()
     if kind in _FIGURE_KINDS:
         return True
-    return kind == "table" and not (attachment.text or "").strip()
+    return kind in _TABLE_KINDS and not (attachment.text or "").strip()
 
 
 def _render_figure(attachment: Attachment) -> list[str]:
@@ -331,14 +333,17 @@ def _render_figure(attachment: Attachment) -> list[str]:
     text = " ".join((attachment.text or "").split())
     if not image and not text:
         return []
-    lines = [""]
+    lines = ["", r"\begin{center}"]
     if image:
-        lines.append(rf"\noindent\includegraphics[width=\linewidth]{{{image}}}")
-        lines.append("")
+        lines.append(rf"\includegraphics[width=\linewidth]{{{image}}}")
     caption = _figure_caption(attachment, text)
-    lines.append(r"\noindent{\small " + escape_latex(caption) + "}")
+    if caption:
+        if image:
+            lines.append("")
+        lines.append(r"{\small " + escape_latex(caption) + "}")
     if text and text not in caption:
-        lines.extend(escape_latex(attachment.text or "").split("\n"))
+        lines.extend(_prose_lines(attachment.text or "", wrap=True))
+    lines.append(r"\end{center}")
     return lines
 
 
@@ -372,26 +377,89 @@ def _figure_label(attachment: Attachment) -> str:
 
 
 def _render_block(attachment: Attachment) -> list[str]:
+    kind = (attachment.kind or "note").lower()
+    if kind in _TABLE_KINDS:
+        return _render_table(attachment)
     text = attachment.text or ""
     image = _image_path(attachment)
     if not text.strip() and not image:
         return []
-    lines = [
-        "",
-        r"\begin{quote}",
-        r"\noindent\textbf{" + escape_latex(_block_heading(attachment)) + r"}\par",
-    ]
-    if image:
-        lines.append(rf"\noindent\includegraphics[width=\linewidth]{{{image}}}\par")
     if text.strip():
+        prose = _prose_lines(text, wrap=True)
+        heading = escape_latex(_block_heading(attachment))
+        lines = ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", prose)]
+        return lines
+    return ["", rf"\noindent\includegraphics[width=\linewidth]{{{image}}}"]
+
+
+def _render_table(attachment: Attachment) -> list[str]:
+    """Booktabs when cell text is present. A crop is only for a table image."""
+    text = attachment.text or ""
+    if not text.strip():
+        if _image_path(attachment):
+            return _render_figure(attachment)
+        return []
+    title = escape_latex(_table_title(attachment))
+    rows = _table_rows(text)
+    lines = ["", r"\begin{center}", r"\tabtitle{" + title + "}"]
+    if rows is None:
         lines.extend(_prose_lines(text, wrap=True))
-    lines.append(r"\end{quote}")
+        lines.append(r"\end{center}")
+        return lines
+    lines.append(r"\begin{tabular}{" + ("c" * len(rows[0])) + "}")
+    lines.append(r"\toprule")
+    lines.append(_table_row(rows[0]))
+    lines.append(r"\midrule")
+    for row in rows[1:]:
+        lines.append(_table_row(row))
+    lines.append(r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    lines.append(r"\end{center}")
     return lines
+
+
+def _table_row(cells: list[str]) -> str:
+    return " & ".join(escape_latex(cell) for cell in cells) + r"\\"
+
+
+def _table_rows(text: str) -> list[list[str]] | None:
+    """Rows of cells. A prose caption is not a grid and stays out of a tabular."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    lines = [line.strip() for line in normalized.split("\n") if line.strip()]
+    if len(lines) < 2:
+        return None
+    rows: list[list[str]] = []
+    for line in lines:
+        if "|" in line:
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+        elif "\t" in line:
+            cells = [cell.strip() for cell in line.split("\t")]
+        elif re.search(r" {2,}", line):
+            cells = [cell.strip() for cell in re.split(r" {2,}", line) if cell.strip()]
+        else:
+            cells = line.split()
+        if len(cells) < 2:
+            return None
+        rows.append(cells)
+    width = len(rows[0])
+    if any(len(row) != width for row in rows):
+        return None
+    return rows
+
+
+def _table_title(attachment: Attachment) -> str:
+    numbers = ".".join(attachment.numbers)
+    name = (attachment.name or "").strip()
+    if name and len(name) <= 80:
+        return name
+    if numbers:
+        return f"Table {numbers}"
+    return "Data table"
 
 
 def _block_heading(attachment: Attachment) -> str:
     kind = (attachment.kind or "note").lower()
-    base = _BLOCK_TITLES.get(kind, f"Referenced {kind}")
+    base = _BLOCK_TITLES.get(kind, kind[:1].upper() + kind[1:] if kind else "Note")
     numbers = ".".join(attachment.numbers)
     if numbers:
         base = f"{base} {numbers}"
@@ -407,10 +475,14 @@ def _image_path(attachment: Attachment) -> str:
     return attachment.image_path.replace("\\", "/")
 
 
-def _heading(item: ResolvedProblem) -> str:
+def _section_heading(item: ResolvedProblem, number: int) -> str:
+    return f"Problem {number} ({_label(item)})"
+
+
+def _label(item: ResolvedProblem) -> str:
     ref = item.ref
     if ref.role == "local" and ref.local_id:
-        title = f"Problem {ref.local_id}"
+        core = ref.local_id
     else:
         if ref.role == "conceptual" and ref.section is None and ref.number is not None:
             number = str(ref.number)
@@ -422,11 +494,17 @@ def _heading(item: ResolvedProblem) -> str:
                 bits.append(str(ref.section))
             if ref.number is not None:
                 bits.append(str(ref.number))
-            number = ".".join(bits) if bits else ref.raw
-        title = f"{_role_label(ref)} {number}".strip()
+            number = ".".join(bits)
+        variant = (ref.variant or "").strip()
+        if number and ref.role in _NUMBER_ONLY_ROLES and not variant:
+            core = number
+        elif number:
+            core = f"{_role_label(ref)} {number}".strip()
+        else:
+            core = ref.raw
     if ref.parts:
-        title = f"{title} ({', '.join(ref.parts)})"
-    return title
+        core = f"{core} ({', '.join(ref.parts)})"
+    return core
 
 
 def _role_label(ref: object) -> str:
