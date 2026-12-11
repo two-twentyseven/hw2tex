@@ -1,59 +1,40 @@
-\documentclass{article}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{amsthm}
-\usepackage{enumitem}
-\usepackage{graphicx}
+\documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{fancyhdr}
-% Extracted text is unchecked. Compare odd spots with the figure crop.
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.45em}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{CHEM 201}
-\fancyhead[R]{Homework Kiln sources}
-\fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\setlength{\headheight}{14.5pt}
-\newenvironment{solution}{%
-  \par\medskip
-  \noindent\rule{\linewidth}{0.4pt}\par\nopagebreak
-  \noindent\textbf{Solution}\par\nopagebreak
-  \begin{quote}
-}{%
-  \end{quote}
-  \noindent\rule{\linewidth}{0.4pt}\par
-}
-\begin{document}
-\begin{center}
-{\large CHEM 201}\\[0.7em]
-{\Large Homework Kiln sources}\\[0.55em]
-Due: Tuesday
-\end{center}
-\noindent Name: \underline{\hspace{4cm}}\hfill ID: \underline{\hspace{4cm}}
-\par\medskip
-\noindent\rule{\linewidth}{0.4pt}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
 
+\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
+\renewcommand{\arraystretch}{1.1}
+
+\title{Homework Kiln sources\\ CHEM 201}
+\author{Your Name}
+\date{Due Tuesday}
+
+\begin{document}
+\maketitle
+
+%--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 1.4, Problem 2
-\section*{Problem 1.4.2}
+\section*{Problem 1 (1.4.2)}
 Exercise 1.4.2 Use Theorem 5.2, Figure 3.8, and Table 6.1 to estimate the kiln temperature.
 
-\noindent{\small Figure 3.8 Kiln scatter marked token-kiln-figure.}
+\begin{center}
+{\small Figure 3.8 Kiln scatter marked token-kiln-figure.}
+\end{center}
 
-\begin{quote}
-\noindent\textbf{Referenced theorem 5.2}\par
-Theorem 5.2 Closed kiln identity marked token-kiln-theorem.
-\end{quote}
+\noindent\textit{Theorem 5.2.} Theorem 5.2 Closed kiln identity marked token-kiln-theorem.
 
-\begin{quote}
-\noindent\textbf{Data table 6.1}\par
-Table 6.1 Kiln log marked token-kiln-table. Ore Heat Loam 10 Slag 14
-\end{quote}
+\begin{center}
+\tabtitle{Table 6.1}
+Kiln log marked token-kiln-table.
+Ore Heat
+Loam 10
+Slag 14
+\end{center}
 
-\begin{solution}
-  % Write your solution here.
-\end{solution}
-\bigskip
+\sol
 
 \end{document}

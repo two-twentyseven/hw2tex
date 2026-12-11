@@ -1,56 +1,33 @@
-\documentclass{article}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{amsthm}
-\usepackage{enumitem}
-\usepackage{graphicx}
+\documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{fancyhdr}
-% Extracted text is unchecked. Compare odd spots with the figure crop.
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.45em}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{MATH 320}
-\fancyhead[R]{Homework Review sets}
-\fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\setlength{\headheight}{14.5pt}
-\newenvironment{solution}{%
-  \par\medskip
-  \noindent\rule{\linewidth}{0.4pt}\par\nopagebreak
-  \noindent\textbf{Solution}\par\nopagebreak
-  \begin{quote}
-}{%
-  \end{quote}
-  \noindent\rule{\linewidth}{0.4pt}\par
-}
-\begin{document}
-\begin{center}
-{\large MATH 320}\\[0.7em]
-{\Large Homework Review sets}\\[0.55em]
-Due: Monday
-\end{center}
-\noindent Name: \underline{\hspace{4cm}}\hfill ID: \underline{\hspace{4cm}}
-\par\medskip
-\noindent\rule{\linewidth}{0.4pt}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
 
+\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
+\renewcommand{\arraystretch}{1.1}
+
+\title{Homework Review sets\\ MATH 320}
+\author{Your Name}
+\date{Due Monday}
+
+\begin{document}
+\maketitle
+
+%--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 8.3, Review exercise 2
-\section*{Review exercise 8.3.2}
+\section*{Problem 1 (Review exercise 8.3.2)}
 Review Exercise 8.3.2 Harbor review marked token-review-harbor.
 
-\begin{solution}
-  % Write your solution here.
-\end{solution}
-\bigskip
+\sol
 
+%--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 8.3, Section exercise 2
-\section*{Section exercise 8.3.2}
+\section*{Problem 2 (Section exercise 8.3.2)}
 Section Exercise 8.3.2 Harbor section marked token-section-harbor.
 
-\begin{solution}
-  % Write your solution here.
-\end{solution}
-\bigskip
+\sol
 
 \end{document}

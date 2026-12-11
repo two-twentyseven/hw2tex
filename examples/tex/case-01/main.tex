@@ -1,63 +1,47 @@
-\documentclass{article}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{amsthm}
-\usepackage{enumitem}
-\usepackage{graphicx}
+\documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{fancyhdr}
-% Extracted text is unchecked. Compare odd spots with the figure crop.
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{0.45em}
-\pagestyle{fancy}
-\fancyhf{}
-\fancyhead[L]{STAT 410}
-\fancyhead[R]{Homework Larsen sheet}
-\fancyfoot[C]{\thepage}
-\renewcommand{\headrulewidth}{0.4pt}
-\setlength{\headheight}{14.5pt}
-\newenvironment{solution}{%
-  \par\medskip
-  \noindent\rule{\linewidth}{0.4pt}\par\nopagebreak
-  \noindent\textbf{Solution}\par\nopagebreak
-  \begin{quote}
-}{%
-  \end{quote}
-  \noindent\rule{\linewidth}{0.4pt}\par
-}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+
+\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
+\renewcommand{\arraystretch}{1.1}
+
+\title{Homework Larsen sheet\\ STAT 410}
+\author{Your Name}
+\date{Due Monday}
+
 \begin{document}
-\begin{center}
-{\large STAT 410}\\[0.7em]
-{\Large Homework Larsen sheet}\\[0.55em]
-Due: Monday
-\end{center}
-\noindent Name: \underline{\hspace{4cm}}\hfill ID: \underline{\hspace{4cm}}
-\par\medskip
-\noindent\rule{\linewidth}{0.4pt}
+\maketitle
 
+%--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 10.2, Problem 7
-\section*{Problem 10.2.7 (a, b)}
 % Parts requested: (a), (b)
-Question 10.2.7
+\section*{Problem 1 (10.2.7 (a, b))}
+Question 10.2.7 A grower claims the typical apple on the north row is heavier than 400 grams. Use
+the orchard weights from the north row recorded in Table 10.2.
 
-\begin{enumerate}[label={(\alph*)}, leftmargin=2.25em, itemsep=0.4em, topsep=0.4em]
-\item[(a)] Find the median of the orchard weights from the north row.
-\item[(b)] Find the range of those same weights.
-\end{enumerate}
+(a) Find the median of those weights.
 
-\begin{solution}
-  % Write your solution here.
-\end{solution}
-\bigskip
+(b) Find the range of those same weights.
 
-% SOURCE: page 555-556 for one question
-\section*{Problem page 555-556 for one question}
-% UNRESOLVED: page 555-556 for one question
-\textbf{[Problem not found]}
+\begin{center}
+\tabtitle{Table 10.2}
+\begin{tabular}{cc}
+\toprule
+Tree & Grams\\
+\midrule
+Alder & 418\\
+Birch & 386\\
+Cedar & 407\\
+Dogwood & 452\\
+Elm & 429\\
+\bottomrule
+\end{tabular}
+\end{center}
 
-\begin{solution}
-  % Write your solution here.
-\end{solution}
-\bigskip
+\sol
 
 \end{document}

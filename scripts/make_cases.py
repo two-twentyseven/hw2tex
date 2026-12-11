@@ -27,6 +27,15 @@ CONFIGS = ROOT / "configs"
 
 # Tokens are original markers so a test can see which object was copied.
 ORCHARD = "orchard weights from the north row"
+# Grams for five north-row trees. The sheet must print these, not a placeholder.
+ORCHARD_WEIGHTS = (
+    ("Tree", "Grams"),
+    ("Alder", "418"),
+    ("Birch", "386"),
+    ("Cedar", "407"),
+    ("Dogwood", "452"),
+    ("Elm", "429"),
+)
 MINT = "different mint on the example coin"
 SEVENTEEN = "token-larsen-seventeen"
 FENCE = "fence posts along the service road"
@@ -110,19 +119,32 @@ class _Writer:
     def table(self) -> None:
         assert self.page is not None
         rows = [("Ore", "Heat"), ("Loam", "10"), ("Slag", "14")]
+        self.grid(rows)
+
+    def grid(self, rows: list[tuple[str, str]] | tuple[tuple[str, str], ...]) -> None:
+        """One text line per row, so the index can keep the cells for booktabs."""
+        assert self.page is not None
+        col_w = 110.0
+        row_h = 18.0
         origin_x = self.left
         origin_y = self.y
         for row_index, row in enumerate(rows):
-            for col_index, cell in enumerate(row):
+            y0 = origin_y + row_index * row_h
+            for col_index in range(2):
                 rect = fitz.Rect(
-                    origin_x + col_index * 80,
-                    origin_y + row_index * 18,
-                    origin_x + (col_index + 1) * 80,
-                    origin_y + (row_index + 1) * 18,
+                    origin_x + col_index * col_w,
+                    y0,
+                    origin_x + (col_index + 1) * col_w,
+                    y0 + row_h,
                 )
                 self.page.draw_rect(rect, color=(0, 0, 0), width=0.7)
-                self.page.insert_text((rect.x0 + 4, rect.y1 - 5), cell, fontsize=10, fontname="helv")
-        self.y = origin_y + 18 * len(rows) + 12
+            self.page.insert_text(
+                (origin_x + 4, y0 + row_h - 5),
+                f"{row[0]}  {row[1]}",
+                fontsize=10,
+                fontname="helv",
+            )
+        self.y = origin_y + row_h * len(rows) + 12
 
 
 def _save(doc: fitz.Document, path: Path) -> None:
@@ -157,10 +179,18 @@ def build_case_01(directory: Path) -> str:
         writer.line(f"Front matter folio {index + 1}", size=12)
     writer.new_page()
     writer.line("Chapter 10 Inference", size=16, gap=22)
-    writer.block(
-        "Question 10.2.7",
-        f"(a) Find the median of the {ORCHARD}. (b) Find the range of those same weights.",
+    writer.line("Question 10.2.7", size=12, gap=16)
+    writer.line(
+        "A grower claims the typical apple on the north row is heavier than 400 grams.",
+        size=11,
+        gap=14,
     )
+    writer.line(f"Use the {ORCHARD} recorded in Table 10.2.", size=11, gap=14)
+    writer.line("(a) Find the median of those weights.", size=11, gap=14)
+    writer.line("(b) Find the range of those same weights.", size=11, gap=14)
+    writer.y += 8
+    writer.line("Table 10.2", size=12, gap=16)
+    writer.grid(ORCHARD_WEIGHTS)
     writer.new_page()
     writer.block("Example 10.2.7", f"The worked example uses a {MINT}.")
     writer.block("Question 10.2.17", f"A later drill uses {SEVENTEEN} and is not 10.2.7.")
@@ -179,13 +209,12 @@ def build_case_01(directory: Path) -> str:
         "Monday",
         [
             f"Larsen and Marx page {printed}, question 10.2.7. Do (a) and (b) only.",
-            "Also page 555-556 for one question.",
             "Relevant sections in textbook by Larsen and Marx: 6.2, 6.3, 6.4.",
         ],
     )
     return (
-        f"case-01: Larsen triple questions; page {printed} question 10.2.7 (a,b), "
-        "relevant sections 6.2 6.3 6.4, page 555-556"
+        f"case-01: Larsen triple questions; page {printed} question 10.2.7 (a,b) "
+        "with Table 10.2, relevant sections 6.2 6.3 6.4"
     )
 
 

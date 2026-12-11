@@ -14,7 +14,18 @@ from hw2tex.index import index_textbook
 ROOT = Path(__file__).resolve().parents[1]
 
 TEX_HAS = {
-    "case-01": ["orchard weights from the north row", "10.2.7"],
+    "case-01": [
+        "orchard weights from the north row",
+        "10.2.7",
+        "heavier than 400 grams",
+        r"\begin{tabular}",
+        "Alder",
+        "418",
+        "386",
+        "407",
+        "452",
+        "429",
+    ],
     "case-02": [
         "token-cedar-one",
         "token-cedar-six",
@@ -33,7 +44,14 @@ TEX_HAS = {
 }
 
 TEX_LACKS = {
-    "case-01": ["different mint on the example coin", "fence posts along the service road", "token-larsen-seventeen", "Relevant sections"],
+    "case-01": [
+        "different mint on the example coin",
+        "fence posts along the service road",
+        "token-larsen-seventeen",
+        "Relevant sections",
+        "Problem not found",
+        "page 555-556",
+    ],
     "case-02": ["token-cedar-ten"],
     "case-03": ["token-decoy-seventeen", "token-section-four-seven"],
     "case-04": ["token-leaf-one-exercise", "token-leaf-ten-example"],

@@ -1,4 +1,4 @@
-case-01: Larsen triple questions; page 1 question 10.2.7 (a,b), relevant sections 6.2 6.3 6.4, page 555-556; 1 resolved, 0 local, unresolved: page 555-556 for one question
+case-01: Larsen triple questions; page 1 question 10.2.7 (a,b) with Table 10.2, relevant sections 6.2 6.3 6.4; 1 resolved, 0 local, none unresolved
 case-02: Verstraete chapter questions; Chapter 6# 6.1 6.6(a,b) 6.8(a) 6.18, Problem H-12, Question 3.3; 5 resolved, 1 local, none unresolved
 case-03: ISLR conceptual; (Ch. 4 conceptual exercise 7); 1 resolved, 0 local, none unresolved
 case-04: bare triple versus example; 9.1.1, Example 9.1.1, 9.1.10; 3 resolved, 0 local, none unresolved
