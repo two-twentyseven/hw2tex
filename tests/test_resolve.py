@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from hw2tex.index import index_textbook
-from hw2tex.models import ProblemRef
+from hw2tex.latex import render_latex
+from hw2tex.models import Attachment, IndexedObject, ProblemRef, ResolvedProblem
 from hw2tex.refs import parse_refs
-from hw2tex.resolve import find_mentions, resolve_refs
+from hw2tex.resolve import find_mentions, missing_statement, resolve_refs
 
 
 def _ref(**kwargs) -> ProblemRef:
@@ -27,6 +28,48 @@ def _blob(item) -> str:
     parts = [item.match.text if item.match else "", item.local_body]
     parts.extend(attachment.text for attachment in item.attachments)
     return "\n".join(parts)
+
+
+def test_label_only_token_needs_an_attached_table() -> None:
+    """A label plus a named token is not a finished problem until its table is attached."""
+    body = "Question 6.1 marked token-sample-one."
+    assert missing_statement(body, []) is not None
+    doubled = "Question 6.1. Question 6.1"
+    table = Attachment(
+        kind="table",
+        text="Tree\tCount\nAlder\t4\nBirch\t9",
+        numbers=("6", "1"),
+    )
+    assert missing_statement(doubled, [table]) is not None
+    assert missing_statement(body, [table]) is None
+
+    bare = _labeled(body, [])
+    finished = _labeled(body, [table])
+    open_sheet = render_latex([bare])
+    closed_sheet = render_latex([finished])
+    assert "Incomplete:" in open_sheet
+    assert r"\begin{solution}" not in open_sheet
+    assert "Incomplete" not in closed_sheet
+    assert r"\begin{solution}" in closed_sheet
+    assert "Alder" in closed_sheet and "4" in closed_sheet
+
+
+def _labeled(body: str, attachments: list[Attachment]) -> ResolvedProblem:
+    return ResolvedProblem(
+        ref=ProblemRef(6, None, 1, "question", (), None, "Question 6.1", None),
+        status="resolved",
+        match=IndexedObject(
+            role="question",
+            numbers=("6", "1"),
+            name=None,
+            page=1,
+            printed_page=1,
+            text=body,
+            bbox=(0.0, 0.0, 1.0, 1.0),
+        ),
+        attachments=list(attachments),
+        near=[],
+    )
 
 
 def test_mention_numbers_are_exact() -> None:

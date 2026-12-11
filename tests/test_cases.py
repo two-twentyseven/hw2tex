@@ -41,7 +41,7 @@ TEX_HAS = {
         "Bo",
         r"\begin{tabular}",
     ],
-    "case-03": ["token-bayes-margin", "12", "30", "18", "Boundary curve", r"\begin{tabular}"],
+    "case-03": ["token-bayes-margin", "0.25", "1.75", "2.5", "Boundary curve", r"\begin{tabular}"],
     "case-04": ["token-leaf-one-question", "token-leaf-one-example", "token-leaf-ten-only", "64", "27", "81", r"\begin{tabular}"],
     "case-05": [f"token-odd-4-2-{n}" for n in (1, 3, 5, 7, 9)] + ["13", "17", "19", "23", "43", r"\begin{tabular}"],
     "case-06": ["token-review-harbor", "token-section-harbor", "51", "61", r"\begin{tabular}"],

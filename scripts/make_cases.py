@@ -298,7 +298,7 @@ def build_case_03(directory: Path) -> str:
         gap=14,
     )
     writer.line("Table 4.7", size=12, gap=16)
-    writer.grid((("x", "y"), ("12", "30"), ("18", "7")))
+    writer.grid((("x", "y"), ("0.25", "1.75"), ("2.5", "0.5")))
     writer.line("Figure 4.7", size=12, gap=16)
     writer.line(f"Boundary curve {BAYES}.", size=11, gap=14)
     writer.sketch()

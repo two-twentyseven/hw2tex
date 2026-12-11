@@ -38,7 +38,8 @@ _MODE = re.compile(
     re.I,
 )
 _CHAPTER = re.compile(r"^Chapter\s+(\d+)\b", re.I)
-_SECTION = re.compile(r"^(\d+)\.(\d+)\s+\S")
+# "5.2 Hall's Theorem" is a heading. "0.25  1.75" is a data row, not a section.
+_SECTION = re.compile(r"^(\d+)\.(\d+)\s+[A-Za-z]")
 # Larsen problem labels are "11.3.1." with a trailing period and no role word.
 _BARE_TRIPLE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.(?!\d)\s*(.*)$")
 _NAMED = re.compile(r"^([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4}'s\s+Theorem)\.?$")
