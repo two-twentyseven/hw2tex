@@ -1,44 +1,40 @@
 # hw2tex
 
-hw2tex turns a homework PDF and a textbook PDF into an Overleaf-ready LaTeX file. It reads citations such as "Section 3.2: 5, 7, 12-15", finds those problems in the textbook, and writes each one out with space for a solution. Extracted math is lossy, so the file keeps a crop of the original problem next to the text.
+hw2tex reads a homework sheet and a textbook PDF, finds the cited problems in the book, and writes an Overleaf-ready LaTeX file. Each problem is copied out with its attached theorems, figures, and tables, plus a blank solution block. The tool uses PyMuPDF on the text layer only. It does not run OCR or a model.
 
 ## Usage
 
-Install the tool from this repository in a clean project:
+Install the project with uv, then pass the homework PDF and the textbook PDF:
 
 ```bash
-uv add "git+https://github.com/two-twentyseven/hw2tex.git"
+uv sync
+uv run hw2tex HOMEWORK.pdf TEXTBOOK.pdf -o out/ --config configs/larsen.toml
 ```
 
-Point it at a homework sheet and a textbook. The command writes `out/main.tex` and `out/figures/` for upload to Overleaf:
+That command reads both PDFs, writes `out/main.tex`, and crops figures and tables into `out/figures/`. Open `main.tex` in Overleaf and type solutions into the `solution` environments.
+
+Other options:
 
 ```bash
-hw2tex homework.pdf textbook.pdf -o out/
+uv run hw2tex HOMEWORK.pdf TEXTBOOK.pdf --dry-run
+uv run hw2tex HOMEWORK.pdf TEXTBOOK.pdf -o out/ --page-offset 11 --zip
+uv run hw2tex HOMEWORK.pdf TEXTBOOK.pdf -o out/ --no-images
 ```
 
-Print the references it found, and where each one landed in the book, without writing files:
+`--dry-run` prints every parsed reference and where it was found, and does not write files. `--page-offset` overrides the config value (printed page = 1-based PDF page minus the offset). `--zip` also writes `out.zip`. `--no-images` skips crops.
+
+Generate the synthetic book and sheets used by the tests:
 
 ```bash
-hw2tex homework.pdf textbook.pdf --dry-run
+uv run python scripts/make_fixtures.py
 ```
 
-Pass a TOML file when the book numbers problems differently from the defaults, and shift printed page numbers when they do not match the PDF page index:
+Configs in `configs/` describe three numbering styles. `larsen.toml` uses chapter.section.number and a printed-page offset of 11. `verstraete.toml` uses Question c.n and offset 0. `islr.toml` treats conceptual exercises as exercise N inside a chapter.
 
-```bash
-hw2tex homework.pdf textbook.pdf --config book.toml --page-offset 12 -o out/ --zip
-```
+## How it works
 
-`--zip` also writes `out.zip` for Overleaf. `--no-images` skips the problem crops. The default keeps the crops.
-
-## Synthetic fixtures
-
-`scripts/make_stress_fixtures.py` builds a small fake textbook and homework sheet under `fixtures/stress/`. Those PDFs are original generated pages, not a published book. Use them to try the parser and indexer:
-
-```bash
-uv run python scripts/make_stress_fixtures.py
-uv run hw2tex fixtures/stress/homework.pdf fixtures/stress/textbook.pdf -o out/ --dry-run
-```
+The PDF reader in `hw2tex.extract` opens each file with PyMuPDF and returns text lines with 1-based PDF page numbers, printed page numbers, and bounding boxes. A PDF with no text layer raises `NoTextLayerError`. The indexer turns textbook lines into labeled objects (question, exercise, example, theorem, lemma, definition, corollary, figure, table). The resolver keeps sheet-local problem text, matches an explicit role, and treats a bare number as a question or exercise. It then attaches named theorems, lemmas, and definitions, named figures even from other pages, and tables or drawings that sit inside the problem region.
 
 ## Limitations
 
-PDF text extraction garbles mathematics. The `.tex` file is a draft to edit, not a claim that the math is correct. Scanned books have no text layer, and the tool stops instead of running OCR. Unusual numbering schemes need a config file.
+Math extracted from PDFs is often garbled. The LaTeX file escapes special characters and can include a crop of the original region so you can retype it. Scanned books are rejected. Unusual numbering needs a TOML config. A line that only lists relevant sections is not a list of problems.
