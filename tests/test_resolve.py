@@ -330,6 +330,87 @@ def test_column_distribution_stays_with_its_question(tmp_path) -> None:
     assert attached.count("0.125") == 1
 
 
+def test_local_problem_inlines_the_cited_question_and_its_table(tmp_path) -> None:
+    """A local "from the book" citation carries the statement and the table."""
+    import pymupdf as fitz
+
+    from hw2tex.config import BookConfig
+    from hw2tex.latex import render_latex
+
+    pdf = tmp_path / "nested-book.pdf"
+    document = fitz.open()
+    page = document.new_page(width=612, height=792)
+    page.insert_text((72, 80), "Question 3.3")
+    page.insert_text((72, 100), "Count the cedar sample marked token-nested-cedar. The rows are in Table 3.3.")
+    page.insert_text((72, 140), "Table 3.3")
+    page.insert_text((72, 160), "Kind  Count")
+    page.insert_text((72, 180), "Sprig  3")
+    page.insert_text((72, 200), "Cone  5")
+    page.insert_text((72, 240), "Question 4.1 Use Question 4.2 before stopping.")
+    page.insert_text((72, 260), "Question 4.2 Use Question 4.1 and then stop.")
+    page.insert_text((72, 300), "Theorem 2.1 The closed sum is token-nested-theorem.")
+    page.insert_text((72, 320), "Question 5.5 Apply Theorem 2.1 to the marked token-needs-theorem.")
+    document.save(pdf)
+    document.close()
+
+    index = index_textbook(pdf, BookConfig(default_role="question"), use_cache=False)
+    sheet = "\n".join(
+        [
+            "Course: MATH 154",
+            "Homework 4",
+            "Due: Tuesday",
+            "Chapter 6# 6.1",
+            "Problem H-12.",
+            "Do Question 3.3(a,b) from the book.",
+            "Problem H-13.",
+            "Do Question 4.1 from the book.",
+            "Problem H-14.",
+            "Do Question 9.9 from the book.",
+            "Problem H-15.",
+            "Do Question 5.5 from the textbook.",
+        ]
+    )
+    parsed = parse_refs(sheet)
+    resolved = resolve_refs(parsed.refs, index, local_bodies=parsed.local_bodies)
+    by_id = {item.ref.local_id: item for item in resolved if item.status == "local"}
+
+    cedar = by_id["H-12"]
+    assert "from the book" not in cedar.local_body
+    assert "token-nested-cedar" in _blob(cedar)
+    table = next(item for item in cedar.attachments if item.kind == "table")
+    assert "Sprig" in table.text and "3" in table.text
+    assert "Cone" in table.text and "5" in table.text
+    assert missing_statement(cedar.local_body, cedar.attachments) is None
+
+    cycle = by_id["H-13"]
+    blob = _blob(cycle)
+    assert blob.count("Question 4.1") == 1 or blob.count("Use Question 4.2") == 1
+    assert "Use Question 4.2" in blob
+    assert "Use Question 4.1" in blob
+    assert "from the book" not in cycle.local_body
+
+    missing = by_id["H-14"]
+    assert "from the book" not in missing.local_body
+    assert any(item.missing and item.numbers == ("9", "9") for item in missing.attachments)
+    assert "999" not in _blob(missing)
+    assert missing_statement(missing.local_body, missing.attachments) is not None
+
+    theorem = by_id["H-15"]
+    assert "from the textbook" not in theorem.local_body
+    assert "token-nested-theorem" in _blob(theorem)
+    assert "token-needs-theorem" in _blob(theorem)
+
+    tex = render_latex(resolved, parsed=parsed)
+    assert "from the book" not in tex
+    assert "from the textbook" not in tex
+    assert "token-nested-cedar" in tex
+    assert "Sprig" in tex and "Cone" in tex
+    assert r"\begin{tabular}" in tex
+    assert "Question 9.9 is missing." in tex
+    assert "Incomplete:" in tex
+    assert "token-nested-theorem" in tex
+
+
 def open_sheet(fixtures) -> str:
     from hw2tex.extract import read_pdf
 

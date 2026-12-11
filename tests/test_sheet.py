@@ -105,7 +105,8 @@ def test_verstraete_header_keeps_chapter_line_and_local_body() -> None:
     assert r"\textbf{Problem H-401.}" in tex
     assert "Do Question 3.3(a,b,c,d) from the book." in tex
     assert r"\begin{description}" in tex
-    assert "Starred questions have a hint in the book." in tex
+    assert "Starred questions have a hint." in tex
+    assert "in the book" not in tex
     assert "tikzpicture" not in tex
 
 

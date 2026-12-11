@@ -39,6 +39,9 @@ class ParseResult:
     title: str | None = None
     due: str | None = None
     notes: tuple[str, ...] = ()
+    # Prose the sheet printed under a citation, keyed by id(ref). Used to
+    # tell chapter-less "Conceptual Exercise 7" items apart. Not a solution.
+    contexts: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

@@ -111,27 +111,33 @@ def resolve_refs(
     refs: list[ProblemRef],
     index: TextbookIndex,
     local_bodies: dict[str, str] | None = None,
+    contexts: dict[int, str] | None = None,
 ) -> list[ResolvedProblem]:
     """Resolve refs in homework order. Locals keep their sheet text."""
     bodies = local_bodies or {}
+    sheet_context = contexts or {}
     resolved: list[ResolvedProblem] = []
     for ref in refs:
         if ref.role == "local":
             body = bodies.get(ref.local_id or "", "")
+            expanded, attachments = _expand_local(body, index)
             resolved.append(
                 ResolvedProblem(
                     ref=ref,
                     status="local",
                     match=None,
-                    attachments=[],
+                    attachments=attachments,
                     near=[],
-                    local_body=body,
+                    local_body=expanded,
                 )
             )
             continue
         key = ref_numbers(ref)
         near = _near(index, key)
         match = _select(ref, index, key)
+        context = sheet_context.get(id(ref), "")
+        if match is None:
+            match = _select_by_context(ref, index, context)
         if match is None:
             resolved.append(
                 ResolvedProblem(ref, "unresolved", None, [], near, "", False)
@@ -145,7 +151,7 @@ def resolve_refs(
                 match=match,
                 attachments=attachments,
                 near=[obj for obj in near if obj is not match],
-                local_body="",
+                local_body=_extra_sheet_context(match.text, context),
                 low_confidence=_low_confidence(match.text),
             )
         )
@@ -177,6 +183,79 @@ def find_mentions(text: str) -> list[tuple[str, tuple[str, ...], str | None]]:
     return [(role, numbers, variant) for _start, _end, role, numbers, variant in hits]
 
 
+_CONTEXT_STOP = re.compile(r"^(?:answer|solution|proof)\b", re.I)
+_CONTEXT_WORD = re.compile(r"[a-z]{5,}")
+
+
+def _select_by_context(
+    ref: ProblemRef,
+    index: TextbookIndex,
+    context: str,
+) -> IndexedObject | None:
+    """Pick a chapter-less citation when the sheet's own sentence identifies it.
+
+    "Conceptual Exercise 7" occurs in several chapters. The words printed under
+    that line choose the chapter. A tie, or a chapter that was already required,
+    does not guess.
+    """
+    if ref.chapter is not None or ref.number is None or not context.strip():
+        return None
+    leaf = str(ref.number)
+    roles = _ROLE_PREFERENCE.get(ref.role, ("question", "exercise", "problem"))
+    candidates = [
+        obj
+        for obj in index.objects
+        if obj.role in roles and obj.numbers and obj.numbers[-1] == leaf
+    ]
+    if not candidates:
+        return None
+    words = _CONTEXT_WORD.findall(context.lower())
+    if len(words) < 4:
+        return None
+
+    def score(obj: IndexedObject) -> int:
+        text = obj.text.lower()
+        return sum(1 for word in words if word in text)
+
+    ranked = sorted(candidates, key=score, reverse=True)
+    best = score(ranked[0])
+    second = score(ranked[1]) if len(ranked) > 1 else 0
+    if best >= 4 and best >= second + 2:
+        return ranked[0]
+    return None
+
+
+def _extra_sheet_context(book: str, context: str) -> str:
+    """Keep a sheet note that is not already the book statement.
+
+    Lines that repeat the textbook problem are dropped. A line that starts an
+    answer is dropped, and so is everything after it. Given values such as
+    "you can directly use x-bar = 15" stay.
+    """
+    if not context.strip():
+        return ""
+    book_text = book.lower()
+    kept: list[str] = []
+    for line in context.replace("\r\n", "\n").split("\n"):
+        piece = line.strip()
+        if not piece:
+            continue
+        if _CONTEXT_STOP.match(piece):
+            break
+        piece = _BOOK_POINTER.sub("", piece).strip()
+        if not piece:
+            continue
+        words = _CONTEXT_WORD.findall(piece.lower())
+        if words:
+            overlap = sum(1 for word in words if word in book_text)
+            if overlap >= max(2, (len(words) * 3) // 5):
+                continue
+        elif not re.search(r"\d", piece):
+            continue
+        kept.append(piece)
+    return "\n".join(kept)
+
+
 def _select(
     ref: ProblemRef,
     index: TextbookIndex,
@@ -186,11 +265,16 @@ def _select(
         return None
     roles = _ROLE_PREFERENCE.get(ref.role, ("question", "exercise", "problem"))
     variant = _variant(ref)
+    found: list[IndexedObject] = []
     for role in roles:
         for obj in index.with_role(role, key):
             if _page_ok(ref, obj) and _variant_ok(ref, obj, variant):
-                return obj
-    return None
+                found.append(obj)
+    if not found:
+        return None
+    # The same number can be indexed twice. Keep the copy that has the statement.
+    found.sort(key=lambda obj: (len(obj.text), len(obj.graphics)), reverse=True)
+    return found[0]
 
 
 def _near(index: TextbookIndex, key: tuple[str, ...]) -> list[IndexedObject]:
@@ -220,6 +304,8 @@ def _variant_ok(ref: ProblemRef, obj: IndexedObject, variant: str | None) -> boo
         return obj.name == "Review"
     if variant == "Section":
         return obj.name == "Section"
+    if variant == "Applied":
+        return obj.name == "Applied"
     if ref.role in {"exercise", "problem"}:
         return obj.name in (None, "", "Exercise")
     return True
@@ -236,6 +322,15 @@ def _page_ok(ref: ProblemRef, obj: IndexedObject) -> bool:
     return ref.page in printed
 
 
+# A homework sentence may send the student to the book. Once the cited
+# statement is on the sheet, that pointer is removed.
+_BOOK_POINTER = re.compile(
+    r"\s+\b(?:from|in)\s+the\s+(?:book|textbook)\b",
+    re.I,
+)
+_DATA_ROLES = _CHAIN_ROLES | {"figure", "table", "case"}
+
+
 def _attach(root: IndexedObject, index: TextbookIndex) -> list[Attachment]:
     """Close the citation chain of ``root``.
 
@@ -250,22 +345,90 @@ def _attach(root: IndexedObject, index: TextbookIndex) -> list[Attachment]:
     seen_graphics: set[tuple[str, int, tuple[float, float, float, float]]] = set()
     visited = {_identity(root)}
     noted_missing: set[tuple[str, tuple[str, ...], str]] = set()
-    queue = [root.text]
-    while queue:
-        text = queue.pop(0)
+    _walk_citations([root.text], index, attachments, visited, noted_missing, seen_graphics)
+    _append_graphics(root, attachments, seen_graphics)
+    _take_companions(root, index, visited, attachments, seen_graphics)
+    return attachments
+
+
+def _take_companions(
+    obj: IndexedObject,
+    index: TextbookIndex,
+    visited: set[tuple[str, tuple[str, ...], str]],
+    attachments: list[Attachment],
+    seen_graphics: set[tuple[str, int, tuple[float, float, float, float]]],
+) -> None:
+    """A question and the figure or table with its number are the same problem's data."""
+    if obj.role in {"figure", "table"} or not obj.numbers:
+        return
+    for role in ("figure", "table"):
+        hits = list(index.with_role(role, obj.numbers))
+        if not hits:
+            continue
+        best = max(hits, key=lambda item: (len(item.text), len(item.graphics)))
+        _take(best, visited, attachments, seen_graphics)
+
+
+def _expand_local(body: str, index: TextbookIndex) -> tuple[str, list[Attachment]]:
+    """Inline book citations named by a local problem.
+
+    ``Do Question 3.3 from the book`` becomes the question statement plus the
+    table, figure, theorem, or definition it needs. A cycle stops. A number
+    the index does not have is marked missing and is not invented.
+    """
+    attachments: list[Attachment] = []
+    seen_graphics: set[tuple[str, int, tuple[float, float, float, float]]] = set()
+    visited: set[tuple[str, tuple[str, ...], str]] = set()
+    noted_missing: set[tuple[str, tuple[str, ...], str]] = set()
+    _walk_citations(
+        [body],
+        index,
+        attachments,
+        visited,
+        noted_missing,
+        seen_graphics,
+        missing_roles=_DATA_ROLES,
+    )
+    return _strip_book_pointers(body), attachments
+
+
+def _walk_citations(
+    queue: list[str],
+    index: TextbookIndex,
+    attachments: list[Attachment],
+    visited: set[tuple[str, tuple[str, ...], str]],
+    noted_missing: set[tuple[str, tuple[str, ...], str]],
+    seen_graphics: set[tuple[str, int, tuple[float, float, float, float]]],
+    missing_roles: frozenset[str] | set[str] = _CHAIN_ROLES,
+) -> None:
+    """Attach each cited object once. Theorems are statements, so their text stops."""
+    pending = list(queue)
+    while pending:
+        text = pending.pop(0)
         for role, numbers, variant in find_mentions(text):
             obj = _lookup(index, role, numbers, variant)
             if obj is None:
-                if role in _CHAIN_ROLES:
+                if role in missing_roles:
                     _note_missing(attachments, noted_missing, role, numbers, variant)
                 continue
-            if _take(obj, visited, attachments, seen_graphics) and obj.role not in _STOP_ROLES:
-                queue.append(obj.text)
+            if _take(obj, visited, attachments, seen_graphics):
+                _take_companions(obj, index, visited, attachments, seen_graphics)
+                if obj.role not in _STOP_ROLES:
+                    pending.append(obj.text)
         for obj in _named_theorems(text, index):
             _take(obj, visited, attachments, seen_graphics)
         _note_missing_names(text, index, attachments, noted_missing)
-    _append_graphics(root, attachments, seen_graphics)
-    return attachments
+
+
+def _strip_book_pointers(body: str) -> str:
+    """Drop "from the book" once that sentence names a citation."""
+    kept: list[str] = []
+    for line in body.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if find_mentions(line):
+            line = _BOOK_POINTER.sub("", line)
+            line = re.sub(r"[ \t]{2,}", " ", line).strip()
+        kept.append(line)
+    return "\n".join(kept).strip()
 
 
 def _take(
@@ -358,9 +521,14 @@ def _lookup(
             hits = [obj for obj in hits if obj.name == "Review"]
         elif variant == "Section":
             hits = [obj for obj in hits if obj.name == "Section"]
+        elif variant == "Applied":
+            hits = [obj for obj in hits if obj.name == "Applied"]
         else:
             hits = [obj for obj in hits if obj.name in (None, "", "Exercise")]
-    return hits[0] if hits else None
+    if not hits:
+        return None
+    hits.sort(key=lambda obj: (len(obj.text), len(obj.graphics)), reverse=True)
+    return hits[0]
 
 
 def _append_graphics(
@@ -455,27 +623,38 @@ def missing_statement(body: str, attachments: list[Attachment] | tuple[Attachmen
     cells or a figure crop attached. Otherwise the result is a short visible
     description, such as ``missing sample token-cedar-one``.
     """
-    core, label_count = _peel_leading(body)
-    substantive = bool(core.strip()) and not _only_token(core)
+    statement_blob = body
+    named_missing: list[str] = []
     cells_numeric = _has_grid(body, numeric=True)
     cells_any = cells_numeric or _has_grid(body, numeric=False)
     for item in attachments:
         text = _attachment_text(item)
+        if getattr(item, "missing", False):
+            label = str(getattr(item, "name", "") or "").strip()
+            if label:
+                named_missing.append(label)
+        elif (getattr(item, "kind", "") or "").lower() in _CHAIN_ROLES | {"example", "tryit", "case"}:
+            if text.strip():
+                statement_blob = f"{statement_blob}\n{text}"
         loose = _is_table(item)
         if _has_grid(text, numeric=True, loose=loose):
             cells_numeric = True
             cells_any = True
         elif _has_grid(text, numeric=False, loose=loose):
             cells_any = True
+    core, label_count = _peel_leading(statement_blob)
+    substantive = bool(core.strip()) and not _only_token(core)
     figure = _has_figure(attachments)
-    tokens = _marked_tokens(body)
+    tokens = _marked_tokens(statement_blob)
     gaps: list[str] = []
+    for label in named_missing:
+        gaps.append(label if label.lower().startswith("missing") else f"missing {label}")
     # The label twice, with nothing after it, is not a statement.
     if label_count >= 2 and not substantive:
         gaps.append("statement")
     elif not substantive and not (cells_any or figure):
         gaps.append("statement")
-    low = body.lower()
+    low = statement_blob.lower()
     if re.search(r"\bsamples?\b", low) and not cells_any:
         gaps.append("sample")
     elif re.search(r"\btables?\b", low) and not cells_any:
@@ -483,8 +662,11 @@ def missing_statement(body: str, attachments: list[Attachment] | tuple[Attachmen
     if re.search(r"\bfigures?\b", low) and not figure:
         gaps.append("figure")
     if re.search(r"\bmatchings?\b", low) and not (cells_any or figure):
-        gaps.append("matching")
-    if re.search(r"\bboundar(?:y|ies)\b", low):
+        # A graph-theory matching is the problem itself. A matching that is
+        # supposed to be a table or a sample still needs those cells.
+        if re.search(r"\b(?:tables?|rows|samples?)\b", low):
+            gaps.append("matching")
+    if re.search(r"\bboundar(?:y|ies)\b", low) and re.search(r"\bfigures?\b", low):
         if not figure:
             gaps.append("boundary figure")
         if not cells_numeric:
@@ -497,7 +679,9 @@ def missing_statement(body: str, attachments: list[Attachment] | tuple[Attachmen
     tail = (" " + " ".join(tokens)) if tokens else ""
     parts: list[str] = []
     for gap in gaps:
-        if gap.startswith("data "):
+        if gap.lower().startswith("missing"):
+            parts.append(gap)
+        elif gap.startswith("data "):
             parts.append(f"missing {gap}")
         elif tail and gap != "statement":
             parts.append(f"missing {gap}{tail}")

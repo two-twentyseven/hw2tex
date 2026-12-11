@@ -12,8 +12,9 @@ from dataclasses import replace
 from hw2tex.config import BookConfig
 from hw2tex.models import ParseResult, ProblemRef
 
-_RELEVANT = re.compile(r"^\s*relevant\s+sections\b", re.I)
-_SHEET_NOTE = re.compile(r"^(?:lecture\s+notes?|notes|hints?)\b", re.I)
+_RELEVANT = re.compile(r"^\s*relevant\s+sections?\b", re.I)
+_SHEET_NOTE = re.compile(r"^(?:lecture\s+notes?|notes|hints?|clarifications?)\b", re.I)
+_TRAILER_LINE = re.compile(r"^and\s+problems?\b", re.I)
 _H_RANGE = re.compile(r"\bProblems?\s+H-(\d+)\s+through\s+H-(\d+)\b", re.I)
 _H_ONE = re.compile(r"\bProblem\s+(H-\d+)\b\s*[:.]?\s*(.*)$", re.I)
 _LOCAL_PROBLEM = re.compile(r"^Problem\s+(\d+)\s*[:.]\s*(.*)$", re.I)
@@ -32,6 +33,7 @@ _CONCEPTUAL_CH = re.compile(
     re.I,
 )
 _CONCEPTUAL = re.compile(r"\bConceptual\s+exercise\s+(\d+)\b", re.I)
+_APPLIED = re.compile(r"\bApplied\s+exercise\s+(\d+)\b", re.I)
 _PAGE_RANGE_Q = re.compile(
     r"\bpages?\s+(\d+)\s*[-–—]\s*(\d+)\s*,?\s*(?:for\s+(?:one\s+)?)?question(?:\s+(\d+)\.(\d+)\.(\d+))?",
     re.I,
@@ -95,9 +97,11 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
     title: str | None = None
     due: str | None = None
     notes: list[str] = []
+    contexts: dict[int, str] = {}
     chapter_ctx: int | None = None
     active_local: str | None = None
     active_note = False
+    active_context: ProblemRef | None = None
 
     for raw_line in text.splitlines():
         line = " ".join(raw_line.split())
@@ -114,15 +118,26 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
                 due = value
             active_local = None
             active_note = False
+            active_context = None
             continue
-        if _RELEVANT.match(line) or _SHEET_NOTE.match(line):
+        if _TRAILER_LINE.match(line):
+            notes.append(line)
+            active_local = None
+            active_note = False
+            active_context = None
+            continue
+        starred = re.sub(r"^[∗*]+\s*", "", line)
+        if _RELEVANT.match(line) or _SHEET_NOTE.match(line) or _SHEET_NOTE.match(starred):
             notes.append(line)
             active_note = True
             active_local = None
+            active_context = None
             continue
         if active_note and not _is_toplevel(line):
-            notes[-1] = f"{notes[-1]}\n{line}"
-            continue
+            peek, _, peek_local, _peek_inline = _scan(line, chapter_ctx)
+            if not peek and peek_local is None:
+                notes[-1] = f"{notes[-1]}\n{line}"
+                continue
         active_note = False
         if _PARTS_CLAUSE.fullmatch(line):
             _apply_parts(refs, _letters(_PARTS_CLAUSE.fullmatch(line).group(1)))  # type: ignore[union-attr]
@@ -135,9 +150,7 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
             _append_body(local_bodies, active_local, line)
             nested, chapter_ctx, _nested_local, _nested_inline = _scan(line, chapter_ctx)
             if nested:
-                refs.extend(nested)
-            elif _ATTEMPT.search(line):
-                unresolved.append(line)
+                refs.extend([ref for ref in nested if ref.role != "local" or ref.local_id != active_local])
             continue
 
         if _CHAPTER_HASH.search(line):
@@ -162,17 +175,28 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
         if found:
             refs.extend(found)
             active_local = None
+            active_context = found[-1]
+            tail = line.split(active_context.raw, 1)[1] if active_context.raw and active_context.raw in line else ""
+            _keep_context(contexts, active_context, tail)
+            continue
+        if active_context is not None and not _is_toplevel(line):
+            _keep_context(contexts, active_context, line)
             continue
         if _ATTEMPT.search(line):
             unresolved.append(line)
             active_local = None
-    return ParseResult(refs, unresolved, local_bodies, course, title, due, tuple(notes))
+            active_context = None
+    return ParseResult(refs, unresolved, local_bodies, course, title, due, tuple(notes), contexts)
 
 
 def _is_toplevel(line: str) -> bool:
-    """A new problem header, even when the sheet puts a period after the id."""
+    """A new problem header, even when the sheet puts words after the id."""
     stripped = line.rstrip(" .")
-    return _TOPLEVEL.match(line) is not None or _TOPLEVEL.match(stripped) is not None
+    if _TOPLEVEL.match(line) is not None or _TOPLEVEL.match(stripped) is not None:
+        return True
+    if _H_ONE.match(line) or _LOCAL_PROBLEM.match(line):
+        return True
+    return False
 
 
 def _metadata(line: str) -> tuple[str, str] | None:
@@ -192,6 +216,15 @@ def _metadata(line: str) -> tuple[str, str] | None:
     if _PROSE_SKIP.match(line):
         return ("skip", "")
     return None
+
+
+def _keep_context(contexts: dict[int, str], ref: ProblemRef, line: str) -> None:
+    """Remember sheet prose printed with a citation. Blank lines are skipped."""
+    piece = line.strip()
+    if not piece or ref.role == "local":
+        return
+    current = contexts.get(id(ref), "")
+    contexts[id(ref)] = f"{current}\n{piece}".strip() if current else piece
 
 
 def _append_body(bodies: dict[str, str], local_id: str, line: str) -> None:
@@ -350,6 +383,15 @@ def _scan(
             match.start(),
             match.end(),
             _book(chapter_ctx, None, int(match.group(2)), "conceptual", (), None, match.group(0)),
+        )
+
+    for match in _APPLIED.finditer(line):
+        if overlaps(match.start(), match.end()):
+            continue
+        claim(
+            match.start(),
+            match.end(),
+            _book(chapter_ctx, None, int(match.group(1)), "exercise", (), None, match.group(0), "Applied"),
         )
 
     for match in _CONCEPTUAL.finditer(line):

@@ -49,7 +49,12 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         parsed = parse_refs(homework.text, config)
-        resolved = resolve_refs(parsed.refs, index, local_bodies=parsed.local_bodies)
+        resolved = resolve_refs(
+            parsed.refs,
+            index,
+            local_bodies=parsed.local_bodies,
+            contexts=parsed.contexts,
+        )
         report = _report(parsed.unresolved, resolved)
         if args.dry_run:
             print(_dry_run(resolved, parsed.unresolved), end="")

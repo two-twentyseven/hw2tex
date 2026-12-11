@@ -91,8 +91,10 @@ def _load_builder():
 
 
 @pytest.fixture(scope="module")
-def built() -> dict[str, Path]:
-    return _load_builder().build_all(ROOT)
+def built(tmp_path_factory) -> dict[str, Path]:
+    # Synthetic runs stay in a temp directory so committed example sheets are left alone.
+    root = tmp_path_factory.mktemp("synthetic-cases")
+    return _load_builder().build_all(root)
 
 
 def _pdf_text(path: Path) -> str:

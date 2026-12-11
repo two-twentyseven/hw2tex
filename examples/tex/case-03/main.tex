@@ -14,32 +14,297 @@
 \renewcommand{\arraystretch}{1.1}
 \newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
-\title{Homework ISLR concepts\\ STAT 432}
+\title{Homework\\ Course}
 \author{Your Name}
-\date{Due Wednesday}
+\date{Due date}
 
 \begin{document}
 \maketitle
 
 %--------------------------------------------------
-% SOURCE: Textbook p. 1, Chapter 4, Conceptual exercise 7
-\section*{Problem 1 (Conceptual exercise 7)}
-Locate the boundary marked token-bayes-margin. The points are in Table 4.7 and the curve is Figure 4.7.
+% SOURCE: Textbook p. 63, Conceptual exercise 2
+\section*{Problem 1 (Conceptual exercise 2)}
+2. Explain whether each scenario is a classification or regression prob- lem, and indicate whether we are most interested in inference or pre- diction. Finally,
+provide n and p.
+
+\begin{enumerate}
+\item[(a)] We collect a set of data on the top 500 firms in the US. For each firm we record profit, number of employees, industry, and the CEO salary. We are interested in
+understanding which factors affect CEO salary.
+\end{enumerate}
 
 \begin{center}
-{\small Figure 4.7 Boundary curve token-bayes-margin.}
+\includegraphics[width=\linewidth]{figures/figure-2-2.png}
+
+{\small Figure 2.2.}
+18 | 2. Statistical Learning Income Seniority Years of Education FIGURE 2.2. The Income data set. Left: The red dots are the observed values of income (in
+thousands of dollars) and years of education for 30 individuals. Right: The blue curve represents the true underlying relationship between income and years of
+education, which is generally unknown (but is known in this case because the data were simulated). The black lines represent the error associated with each
+observation. Note that some errors are positive (if an observation lies above the blue curve) and some are negative (if an observation lies below the curve).
+Overall, these errors have approximately mean zero. In essence, statistical learning refers to a set of approaches for estimating f. In this chapter we outline
+some of the key theoretical concepts that arise in estimating f, as well as tools for evaluating the estimates obtained. 2.1.1 | Why Estimate f? There are two
+main reasons that we may wish to estimate f: prediction and inference. We discuss each in turn. Prediction In many situations, a set of inputs X are readily
+available, but the output Y cannot be easily obtained. In this setting, since the error term averages to zero, we can predict Y using Yˆ = fˆ(X), | (2.2) where
+fˆ represents our estimate for f, and Yˆ represents the resulting pre- diction for Y . In this setting, fˆ is often treated as a black box, in the sense that
+one is not typically concerned with the exact form of fˆ, provided that it yields accurate predictions for Y . As an example, suppose that X1, . . . , Xp are
+characteristics of a patient's blood sample that can be easily measured in a lab, and Y is a variable encoding the patient's risk for a severe adverse reaction
+to a particular
 \end{center}
 
 \begin{center}
-\tabtitle{Table 4.7}
-\begin{tabular}{cc}
+\includegraphics[width=\linewidth]{figures/table-2-2.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
+
+%--------------------------------------------------
+% SOURCE: Textbook p. 65, Conceptual exercise 7
+\section*{Problem 2 (Conceptual exercise 7)}
+7. The table below provides a training data set containing six observa- tions, three predictors, and one qualitative response variable.
+
+\begin{center}
+\begin{tabular}{ccccc}
 \toprule
-x & y\\
+Obs. & X1 & X2 & X3 & Y\\
 \midrule
-0.25 & 1.75\\
-2.5 & 0.5\\
+1 & 0 & 3 & 0 & Red\\
+2 & 2 & 0 & 0 & Red\\
+3 & 0 & 1 & 3 & Red\\
+4 & 0 & 1 & 2 & Green\\
+5 & 0 & 1 & Green & \\
+-1 6 & 1 & 1 & 1 & Red Suppose we wish to use this data set to make a prediction for Y when X1 = X2 = X3 = 0 using K-nearest neighbors.\\
 \bottomrule
 \end{tabular}
+\end{center}
+
+\begin{enumerate}
+\item[(a)] Compute the Euclidean distance between each observation and the test point, X1 = X2 = X3 = 0.
+\item[(b)] What is our prediction with K = 1? Why?
+\item[(c)] What is our prediction with K = 3? Why?
+\item[(d)] If the Bayes decision boundary in this problem is highly non- linear, then would we expect the best value for K to be large or small? Why?
+X1
+X2
+X3
+1
+2
+0
+0
+2
+2
+0
+0
+3
+0
+1
+3
+4
+0
+1
+2
+Green
+5
+-1
+0
+1
+Green
+6
+1
+1
+1
+\end{enumerate}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-2-7.png}
+
+{\small Figure 2.7.}
+26 | 2. Statistical Learning GAMs are more flexible than linear regression. They are also somewhat less interpretable than linear regression, because the
+relationship between each predictor and the response is now modeled using a curve. Finally, fully non-linear methods such as bagging, boosting, support vector
+machines bagging with non-linear kernels, and neural networks (deep learning), discussed in boosting Chapters 8, 9, and 10, are highly flexible approaches that
+are harder to support interpret. vector We have established that when inference is the goal, there are clear ad- | machine vantages to using simple and
+relatively inflexible statistical learning meth- ods. In some settings, however, we are only interested in prediction, and the interpretability of the
+predictive model is simply not of interest. For instance, if we seek to develop an algorithm to predict the price of a stock, our sole requirement for the
+algorithm is that it predict accurately--- interpretability is not a concern. In this setting, we might expect that it will be best to use the most flexible
+model available. Surprisingly, this is not always the case! We will often obtain more accurate predictions using a less flexible method. This phenomenon, which
+may seem counterintu- itive at first glance, has to do with the potential for overfitting in highly flexible methods. We saw an example of overfitting in Figure
+2.6. We will discuss this very important concept further in Section 2.2 and throughout this book. 2.1.4 | Supervised Versus Unsupervised Learning Most
+statistical learning problems fall into one of two categories: supervised supervised or unsupervised. The examples that we have discussed so far in this chap-
+unsupervised ter all fall into the supervised learning domain. For each observation of the predictor measurement(s) xi, i = 1, . . . , n there is an associated
+response measurement yi. We wish to fit a model that relates the response to the predictors, with the aim of accurately predicting the response for future
+observations (prediction) or better understanding the relationship between the response and the predictors (inference). Many classical statistical learn- Figure
+2.7 provides an illustration of the trade-off between flexibility and ing methods such as linear regression and logistic regression (Chapter 4), as logistic
+interpretability for some of the methods that we cover in this book. Least well as more modern approaches such as GAM, boosting, and support vec- regression
+squares linear regression, discussed in Chapter 3, is relatively inflexible but tor machines, operate in the supervised learning domain. The vast majority of
+this book is devoted to this setting. is quite interpretable. The lasso, discussed in Chapter 6, relies upon the lasso linear model (2.4) but uses an
+alternative fitting procedure for estimating By contrast, unsupervised learning describes the somewhat more chal- lenging situation in which for every
+observation i = 1, . . . , n, we observe the coeﬀicients $\beta$0, $\beta$1, . . . , $\beta$p. The new procedure is more restrictive in es- timating the
+coeﬀicients, and sets a number of them to exactly zero. Hence a vector of measurements xi but no associated response yi. It is not pos- in this sense the lasso
+is a less flexible approach than linear regression. sible to fit a linear regression model, since there is no response variable It is also more interpretable
+than linear regression, because in the final to predict. In this setting, we are in some sense working blind; the sit- model the response variable will only be
+related to a small subset of the uation is referred to as unsupervised because we lack a response vari- predictors---namely, those with nonzero coeﬀicient
+estimates. Generalized able that can supervise our analysis. What sort of statistical analysis is possible? We can seek to understand the relationships between
+the variables additive models (GAMs), discussed in Chapter 7, instead extend the lin- generalized ear model (2.4) to allow for certain non-linear relationships.
+Consequently, or between the observations. One statistical learning tool that we may use additive model
+\end{center}
+
+\begin{solution}
+
+\end{solution}
+
+%--------------------------------------------------
+% SOURCE: Textbook p. 68, Applied exercise 10
+\section*{Problem 3 (Applied exercise 10)}
+This is page 58
+This is page 59
+Printer: Opaque Printer: Opaque 60 | 3. Linear Regression 1. Is there a relationship between advertising budget and sales? 3 Our first goal should be to
+determine whether the data provide evi- dence of an association between advertising expenditure and sales. If Linear Regression the evidence is weak, then one
+might argue that no money should be spent on advertising! 10. This exercise involves the Boston housing data set. 2. How strong is the relationship between
+advertising budget and sales?
+
+\begin{enumerate}
+\item[(a)] To begin, load in the Boston data set. The Boston data set is Assuming that there is a relationship between advertising and sales, part of the ISLR2 library. we
+would like to know the strength of this relationship. Does knowl- > library(ISLR2) edge of the advertising budget provide a lot of information about product
+sales? Now the data set is contained in the object Boston. 3. Which media are associated with sales? > Boston Are all three media---TV, radio, and
+newspaper---associated with Read about the data set: sales, or are just one or two of the media associated? To answer this question, we must find a way to
+separate out the individual contribu- > ?Boston tion of each medium to sales when we have spent money on all three How many rows are in this data set? How many
+columns? What media. do the rows and columns represent? 4. How large is the association between each medium and sales?
+\item[(b)] Make some pairwise scatterplots of the predictors (columns) in For every dollar spent on advertising in a particular medium, by this data set. Describe your
+findings. This chapter is about linear regression, a very simple approach for super- what amount will sales increase? How accurately can we predict this vised
+learning. In particular, linear regression is a useful tool for predicting
+\item[(c)] Are any of the predictors associated with per capita crime rate? amount of increase? a quantitative response. It has been around for a long time and is the
+topic If so, explain the relationship. of innumerable textbooks. Though it may seem somewhat dull compared to 5. How accurately can we predict future sales?
+\item[(d)] Do any of the census tracts of Boston appear to have particularly some of the more modern statistical learning approaches described in later For any given level
+of television, radio, or newspaper advertising, what high crime rates? Tax rates? Pupil-teacher ratios? Comment on chapters of this book, linear regression is
+still a useful and widely used sta- is our prediction for sales, and what is the accuracy of this prediction? the range of each predictor. tistical learning
+method. Moreover, it serves as a good jumping-off point for
+\item[(e)] How many of the census tracts in this data set bound the Charles newer approaches: as we will see in later chapters, many fancy statistical 6. Is the
+relationship linear? river? learning approaches can be seen as generalizations or extensions of linear If there is approximately a straight-line relationship
+between advertis- regression. Consequently, the importance of having a good understanding
+\item[(f)] What is the median pupil-teacher ratio among the towns in this ing expenditure in the various media and sales, then linear regression of linear regression
+before studying more complex learning methods cannot data set? is an appropriate tool. If not, then it may still be possible to trans- be overstated. In this
+chapter, we review some of the key ideas underlying form the predictor or the response so that linear regression can be
+\item[(g)] Which census tract of Boston has lowest median value of owner- the linear regression model, as well as the least squares approach that is used. occupied homes?
+What are the values of the other predictors most commonly used to fit this model. for that census tract, and how do those values compare to the 7. Is there
+synergy among the advertising media? Recall the Advertising data from Chapter 2. Figure 2.1 displays sales overall ranges for those predictors? Comment on your
+findings. Perhaps spending \$50,000 on television advertising and \$50,000 on ra- (in thousands of units) for a particular product as a function of advertis-
+\item[(h)] In this data set, how many of the census tracts average more than dio advertising is associated with higher sales than allocating \$100,000 ing budgets (in
+thousands of dollars) for TV, radio, and newspaper media. seven rooms per dwelling? More than eight rooms per dwelling? to either television or radio
+individually. In marketing, this is known Suppose that in our role as statistical consultants we are asked to suggest, Comment on the census tracts that average
+more than eight on the basis of this data, a marketing plan for next year that will result in as a synergy effect, while in statistics it is called an
+interaction effect. synergy rooms per dwelling. high product sales. What information would be useful in order to provide interaction It turns out that linear
+regression can be used to answer each of these such a recommendation? Here are a few important questions that we might questions. We will first discuss all of
+these questions in a general context, seek to address: and then return to them in this specific context in Section 3.4.
+represent?
+\end{enumerate}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-2-1.png}
+
+{\small Figure 2.1.}
+FIGURE 2.1. The Advertising data set. The plot displays sales, in thousands of units, as a function of TV, radio, and newspaper budgets, in thousands of
+dollars, for 200 different markets. In each plot we show the simple least squares fit of sales to that variable, as described in Chapter 3. In other words, each
+blue line represents a simple model that can be used to predict sales using TV, radio, and newspaper, respectively. More generally, suppose that we observe a
+quantitative response Y and p different predictors, X1, X2, . . . , Xp. We assume that there is some relationship between Y and X = (X1, X2, . . . , Xp), which
+can be written in the very general form Y = f(X) + ϵ. | (2.1) Here f is some fixed but unknown function of X1, . . . , Xp, and ϵ is a random error term, which
+is independent of X and has mean zero. In this formula- error term tion, f represents the systematic information that X provides about Y . systematic As another
+example, consider the left-hand panel of Figure 2.2, a plot of income versus years of education for 30 individuals in the Income data set. The plot suggests
+that one might be able to predict income using years of education. However, the function f that connects the input variable to the output variable is in general
+unknown. In this situation one must estimate f based on the observed points. Since Income is a simulated data set, f is known and is shown by the blue curve in
+the right-hand panel of Figure 2.2. The vertical lines represent the error terms ϵ. We note that some of the 30 observations lie above the blue curve and some
+lie below it; overall, the errors have approximately mean zero. In general, the function f may involve more than one input variable. In Figure 2.3 we plot
+income as a function of years of education and seniority. Here f is a two-dimensional surface that must be estimated based on the observed data.
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-2-2.png}
+
+{\small Figure 2.2.}
+18 | 2. Statistical Learning Income Seniority Years of Education FIGURE 2.2. The Income data set. Left: The red dots are the observed values of income (in
+thousands of dollars) and years of education for 30 individuals. Right: The blue curve represents the true underlying relationship between income and years of
+education, which is generally unknown (but is known in this case because the data were simulated). The black lines represent the error associated with each
+observation. Note that some errors are positive (if an observation lies above the blue curve) and some are negative (if an observation lies below the curve).
+Overall, these errors have approximately mean zero. In essence, statistical learning refers to a set of approaches for estimating f. In this chapter we outline
+some of the key theoretical concepts that arise in estimating f, as well as tools for evaluating the estimates obtained. 2.1.1 | Why Estimate f? There are two
+main reasons that we may wish to estimate f: prediction and inference. We discuss each in turn. Prediction In many situations, a set of inputs X are readily
+available, but the output Y cannot be easily obtained. In this setting, since the error term averages to zero, we can predict Y using Yˆ = fˆ(X), | (2.2) where
+fˆ represents our estimate for f, and Yˆ represents the resulting pre- diction for Y . In this setting, fˆ is often treated as a black box, in the sense that
+one is not typically concerned with the exact form of fˆ, provided that it yields accurate predictions for Y . As an example, suppose that X1, . . . , Xp are
+characteristics of a patient's blood sample that can be easily measured in a lab, and Y is a variable encoding the patient's risk for a severe adverse reaction
+to a particular
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-2-2.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-2-3.png}
+
+{\small Figure 2.3.}
+FIGURE 2.3. The plot displays income as a function of years of education and seniority in the Income data set. The blue surface represents the true underlying
+relationship between income and years of education and seniority, which is known since the data are simulated. The red dots indicate the observed values of
+these quantities for 30 individuals. drug. It is natural to seek to predict Y using X, since we can then avoid giving the drug in question to patients who are
+at high risk of an adverse reaction---that is, patients for whom the estimate of Y is high. The accuracy of Yˆ as a prediction for Y depends on two quantities,
+which we will call the reducible error and the irreducible error. In general, reducible fˆ will not be a perfect estimate for f, and this inaccuracy will
+introduce error some error. This error is reducible because we can potentially improve the irreducible accuracy of fˆ by using the most appropriate statistical
+learning technique to | error estimate f. However, even if it were possible to form a perfect estimate for f, so that our estimated response took the form Yˆ =
+f(X), our prediction would still have some error in it! This is because Y is also a function of ϵ, which, by definition, cannot be predicted using X. Therefore,
+variability associated with ϵ also affects the accuracy of our predictions. This is known as the irreducible error, because no matter how well we estimate f, we
+cannot reduce the error introduced by ϵ. Why is the irreducible error larger than zero? The quantity ϵ may con- tain unmeasured variables that are useful in
+predicting Y : since we don't measure them, f cannot use them for its prediction. The quantity ϵ may also contain unmeasurable variation. For example, the risk
+of an adverse reaction might vary for a given patient on a given day, depending on manufacturing variation in the drug itself or the patient's general feeling
+of well-being on that day.
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/drawing-p68-100-178-376-188.png}
+
+{\small Figure crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/drawing-p68-100-214-376-224.png}
+
+{\small Figure crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/drawing-p68-100-250-376-260.png}
+
+{\small Figure crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-2-10.png}
+
+{\small Figure 2.10.}
+\end{center}
+
+\begin{center}
+\tabtitle{Figure 2.10.}
+\begin{tabular}{cc}
+\toprule
+X & Flexibility\\
+\midrule
+FIGURE 2.10. & Details are as in Figure 2.9, using a different true f that is\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-2-10.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-2-10.png}
+
+{\small Table crop.}
 \end{center}
 
 \begin{solution}

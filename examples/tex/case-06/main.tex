@@ -1,66 +1,108 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm}
-\usepackage{booktabs}
-\usepackage{array}
+\usepackage{amsmath,amssymb}
 \usepackage{enumitem}
-\usepackage{graphicx}
 
-\newcommand{\E}{\mathbb{E}}
-\newcommand{\Var}{\operatorname{Var}}
-\newcommand{\bhat}{\hat{\beta}}
-\newcommand{\mutilde}{\tilde{\mu}}
-\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
-\renewcommand{\arraystretch}{1.1}
-\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
 
-\title{Homework Review sets\\ MATH 320}
-\author{Your Name}
-\date{Due Monday}
+\newcommand{\sol}{\par\medskip\noindent\textbf{Solution.} }
 
 \begin{document}
-\maketitle
-
-%--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 8.3, Review exercise 2
-\section*{Problem 1 (Review exercise 8.3.2)}
-Count the open berths marked token-review-harbor. The berths are in Table 8.32.
 
 \begin{center}
-\tabtitle{Table 8.32}
-\begin{tabular}{cc}
-\toprule
-Berth & Boats\\
-\midrule
-North & 51\\
-South & 52\\
-\bottomrule
-\end{tabular}
+  {\large\bfseries Course}\\[0.3em]
+  {\Large\bfseries Homework problems continue on next page.}
 \end{center}
 
-\begin{solution}
+\textbf{Chapter 5 \#} 5.12$^*$\\
+and Problems H-1001 through H-1003 below (see both pages).
 
-\end{solution}
+\medskip
+\textbf{Problem H-1001.} This network has source a and sink d, and
+2
+c
+the number written on each edge is its capacity:
+3
+1
+3
+2
+a
+d
+4
+3
+b
+\begin{enumerate}[label=(\alph*), leftmargin=*]
+  \item[(a)] Determine all cuts in this network. Then find which cut(s) have the minimum capacity.
+  \item[(b)] Find all maximal flows in this network where the flow on all edges is an integer.
+  \item[(c)] Is there any maximal flow with real numbers where at least one edge's flow is not an integer? Note: Use the source and sink stated above; they are not typos! In
+class, we started with restrictions, but later we did the full version where the source and sink can have both in- and out-edges. Also, in (c), don't change the
+capacities; the question is about the flow.
+\end{enumerate}
 
-%--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 8.3, Section exercise 2
-\section*{Problem 2 (Section exercise 8.3.2)}
-Count the open berths marked token-section-harbor. The berths are in Table 8.33.
+\medskip
+\textbf{Problem H-1002.} Students a, b, c, d, e apply for internships 1, 2, 3, 4, 5. Students rank the intern-
+ships from first choice to last choice (listed left to right), and vice-versa:
+Internship
+Preferences
+Student
+Preferences
+a
+3, 2, 1, 4, 5
+1
+c, e, a, d, b
+b
+1, 5, 4, 2, 3
+2
+e, c, a, d, b
+c
+5, 3, 4, 2, 1
+3
+a, e, c, d, b
+d
+4, 1, 5, 2, 3
+4
+d, b, c, e, a
+e
+4, 3, 5, 1, 2
+5
+d, b, c, e, a
+\begin{enumerate}[label=(\alph*), leftmargin=*]
+  \item[(a)] Use the Gale-Shapley algorithm with unmatched students applying to internships at each round, to find a perfect matching.
+  \item[(b)] Use the Gale-Shapley algorithm with unmatched internships making provisional offers to students each round, to find a perfect matching.
+  \item[(c)] Consider the matching M = \{a2, b5, c1, d4, e3\}. Find an unstable pair (there may be more than one; you only need to find one). That is, student x and
+internship y are not matched, but they each prefer each other over their current match.
+\end{enumerate}
 
-\begin{center}
-\tabtitle{Table 8.33}
-\begin{tabular}{cc}
-\toprule
-Berth & Boats\\
-\midrule
-East & 61\\
-West & 62\\
-\bottomrule
-\end{tabular}
-\end{center}
+\medskip
+\textbf{Problem H-1003.} Meet the newest art gallery in town:
+\begin{enumerate}[label=(\alph*), leftmargin=*]
+  \item[(a)] Draw a triangulation of the art gallery.
+  \item[(b)] Using your triangulation, show how to place cameras so that they guard the whole interior
+of the gallery.
+  \item[(c)] Your solution in
+  \item[(b)] may or may not have been optimal.
+Now show how to guard the
+interior with the minimum number of cameras possible, and prove that it's minimum.
+\end{enumerate}
 
-\begin{solution}
+\bigskip
+\noindent\textbf{Question 5.12.}
+Let k $\geq$ 1, and let A be an n $\times$ n 0-1 matrix such that every row and every column has exactly k 1s. Prove that we can pick n entries of A, no two in
+the same row or column, such that each entry is a 1.
 
-\end{solution}
+\sol
+
+\bigskip
+$^*\textbf{Notes:}
+
+\begin{description}[leftmargin=1.5em, style=nextline]
+  ∗Hints/clarifications:
+
+  \item[5.12:] A 0-1 matrix means all entries are 0's and 1's. The n entries selected as stated in the
+problem form a permutation matrix.
+e
+
+\end{description}
 
 \end{document}

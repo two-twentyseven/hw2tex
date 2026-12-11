@@ -1,60 +1,171 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsthm}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
 \usepackage{booktabs}
 \usepackage{array}
-\usepackage{enumitem}
+\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
 \usepackage{graphicx}
 
-\newcommand{\E}{\mathbb{E}}
-\newcommand{\Var}{\operatorname{Var}}
-\newcommand{\bhat}{\hat{\beta}}
-\newcommand{\mutilde}{\tilde{\mu}}
-\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
-\renewcommand{\arraystretch}{1.1}
-\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
 
-\title{Homework Kiln sources\\ CHEM 201}
-\author{Your Name}
-\date{Due Tuesday}
+\newcommand{\sol}{\par\medskip\noindent\textbf{Solution.} }
 
 \begin{document}
-\maketitle
-
-%--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 1.4, Problem 2
-\section*{Problem 1 (1.4.2)}
-Use Theorem 5.2, Figure 3.8, and Table 6.1 to estimate the kiln temperature.
 
 \begin{center}
-\tabtitle{Figure 3.8 Kiln scatter marked token-kiln-figure.}
-\begin{tabular}{cc}
+  {\large\bfseries Course}\\[0.3em]
+  {\Large\bfseries Homework \#9}
+\end{center}
+
+\textbf{Chapter 8 \#} 8.1$^*$, 8.2$^*$, 8.3$^*$\\
+and Problem H-901 below.
+
+\medskip
+\textbf{Problem H-901.}
+\begin{enumerate}[label=(\alph*), leftmargin=*]
+  \item[(a)] Draw a dual of this graph. If you draw it over this graph, please use a different color.
+  \item[(b)] Give the values of V, E, F in the original graph and V, E, F in the dual graph.
+  \item[(c)] Does a dual of a simple graph have to be a simple graph? Prove your answer.
+\end{enumerate}
+
+\bigskip
+\noindent\textbf{Question 8.1.}
+Find a maximum st-ﬂow in the network shown in Figure 8.3, starting with the given ﬂow f consisting of unit ﬂow in the st-path of length four at the top of the
+diagram. Also ﬁnd a minimum cut in the network. The capacities of the arcs are denoted by numbers next to each arc.
+
+\begin{center}
+\begin{tabular}{ccc}
 \toprule
-Minute & Reading\\
+1 & 1 & \\
 \midrule
-2 & 30\\
-4 & 48\\
-6 & 61\\
+5 & 1 & 4\\
+2 & 1 & \\
+s & t & \\
+3 & 2 & \\
+2 & 3 & 1\\
+1 1 2 & 1 & \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\noindent\textit{Theorem 5.2.} Closed kiln identity marked token-kiln-theorem.
-
 \begin{center}
-\tabtitle{Table 6.1. Kiln log marked token-kiln-table.}
-\begin{tabular}{cc}
-\toprule
-Ore & Heat\\
-\midrule
-Loam & 10\\
-Slag & 14\\
-\bottomrule
-\end{tabular}
+\includegraphics[width=\linewidth]{figures/figure-8-3.png}
+
+{\small Figure 8.3: Network}
 \end{center}
 
-\begin{solution}
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-p123-126-181-485-280.png}
 
-\end{solution}
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-8-1.png}
+
+{\small Figure 8.1.}
+8.2 | Capacities The capacity of an arc e $\in$⃗E is a non-negative real number and denoted c(e), and is the maximum possible amount of ﬂow in the arc. An
+example of a network with capacities is shown below. Here c(s, u) = c(v, w) = c(x, w) = c(v, u) = 1 and c(s, v) = c(u, w) = 4 and c(w, t) = 3 and c(u, x) = c(x,
+u) = c(x, t) = 2. Figure 8.1: Flows 116
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/image-8-1.png}
+
+{\small Figure 8.1.}
+\end{center}
+
+\sol
+
+\bigskip
+\noindent\textbf{Question 8.2.}
+Find a maximum st-ﬂow in the network shown in Figure 8.4, starting with the zero ﬂow. Also ﬁnd a minimum cut in the network. The capacities of the arcs are
+shown DRAFT as numbers next to each arc.
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-8-4.png}
+
+{\small Figure 8.4: Network 123}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/image-p123-190-423-421-621.png}
+
+{\small Figure crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-8-2.png}
+
+{\small Figure 8.2.}
+the minimum capacity of a cut equals the maximum value of a ﬂow -- as already veriﬁed for the speciﬁc network in Figure 8.2. The proof will give us a way of
+ﬁnding a maximum ﬂow. First we need a lemma: Figure 8.2: Capacities We require that if f is a ﬂow in the network, then f(e) $\leq$ c(e) for every arc e $\in$⃗E.
+The ﬂow DRAFT in Figure 8.1 is impossible in Figure 8.2, since f(s, u) = 3 > c(s, u) = 1. However a valid ﬂow would be to deﬁne f(s, u) = f(v, w) = f(v, u) = 1
+and f(s, v) = f(u, w) = f(w, t) = 2, and the value of this ﬂow is 3. A maximum ﬂow in a network with capacities is a ﬂow f ∗ such that for every ﬂow f, v(f ∗)
+$\geq$ v(f) -- it is a ﬂow with largest value. 8.3 | Cuts If S ⊂ V and s $\in$ S and t̸ $\in$ S, then the cut induced by S is the set of arcs from S to V
+\textbackslash{}S -- this is the set of arcs leaving S. This set of arcs is denoted (S, S), and is called an st-cut or simply a cut. For example, \{(s, u), (v,
+u), (v, w)\} in Figure 8.2 is the cut induced by S = \{s, v\}. The capacity of a cut (S, S) is deﬁned by c(S, S) = | X | c(e). e$\in$(S,S) It is clear that if f
+is a ﬂow in the network, then v(f) $\leq$ c(S, S) for any cut (S, S). In Figure 8.2, we found a ﬂow with v(f) = 3, and also a cut (S, S) with c(S, S) = 3 --
+namely when S = \{s, v\}. A cut (S, S) minimum cut is a cut (S, S) such that c(T, T) $\geq$ c(S, S) for every cut (T, T) -- so it is a cut with a minimum value
+of c(S, S). Our main theorem says that 117
+\end{center}
+
+\sol
+
+\bigskip
+\noindent\textbf{Question 8.3.}
+Find a maximum st-ﬂow and minimum st-cut in the network below with source s and sink t by applying the Max-Flow Min-Cut Algorithm. The capacities of each arc
+are shown alongside the arcs as numbers below and the current ﬂow is zero. A 2 | 2 2 3
+C | 1 | D
+X | 3 | 3 | 1 | Z
+3 | 2
+s | t
+Y 2 | 2 | 2 3 U | 3 | V 4 2 | 3 B
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-p124-153-140-458-285.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-8-3.png}
+
+{\small Figure 8.3: Network}
+\end{center}
+
+\sol
+
+\bigskip
+$^*\textbf{Notes:}
+
+\begin{description}[leftmargin=1.5em, style=nextline]
+  ∗Clarifications on 8.1--8.3:
+
+  • The questions show one number on each edge (the capacity). As you find the flow, you'll
+
+  put two numbers on each edge (flow/capacity notation). E.g., if an edge shows a capacity
+
+  of 5, then you'll turn that into ``
+
+  /5'', with the blank filled in by the flow on that edge.
+
+  • Some questions describe a flow in words; as with any word problem, you must use that
+
+  information to solve the problem.
+
+  • A ``zero flow'' is a flow of 0. A ``unit flow'' is a flow of 1.
+
+  • The ``Max-Flow Min-Cut Algorithm'' is the Ford-Fulkerson Algorithm.
+
+  • For a ``minimum cut,'' draw the cut or give a pair of sets (S, T); don't just compute c(S, T)
+
+  (which is the CAPACITY of the cut). Similarly, for a ``maximum flow,'' specify the flow on
+
+  every edge; don't just compute v(f) (which is the VALUE of the flow).
+
+\end{description}
 
 \end{document}

@@ -584,7 +584,12 @@ def render_case(case_id: str, homework: Path, textbook: Path, out: Path) -> str:
     else:
         index = index_textbook(textbook, config, use_cache=False)
     parsed = parse_refs(sheet.text, config)
-    resolved = resolve_refs(parsed.refs, index, local_bodies=parsed.local_bodies)
+    resolved = resolve_refs(
+        parsed.refs,
+        index,
+        local_bodies=parsed.local_bodies,
+        contexts=getattr(parsed, "contexts", None),
+    )
     tex = render_latex(resolved, parsed=parsed)
     out.mkdir(parents=True, exist_ok=True)
     (out / "main.tex").write_text(tex, encoding="utf-8")

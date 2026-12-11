@@ -182,7 +182,7 @@ def _render_larsen(
     course = parsed.course if parsed and parsed.course else "Course"
     heading = title or (parsed.title if parsed and parsed.title else "Homework")
     due = parsed.due if parsed and parsed.due else "Due date"
-    preface, _chapters, _trailers, _hints, pending = _sheet_notes(parsed, verstraete=False)
+    preface, _chapters, _trailers, hints, pending = _sheet_notes(parsed, verstraete=False)
     lines = [
         r"\documentclass[11pt]{article}",
         r"\usepackage[margin=1in]{geometry}",
@@ -218,6 +218,7 @@ def _render_larsen(
         _append_missing(raw, lines, number)
         number += 1
         lines.append("")
+    _append_notes(hints, lines)
     lines.append(r"\end{document}")
     lines.append("")
     return "\n".join(lines)
@@ -282,7 +283,10 @@ def _render_verstraete(
     for item in listed:
         _append_pulled(item, lines)
         lines.append("")
+    inlined = _inlined_keys(locals_)
     for item in pulled:
+        if _already_inlined(item, inlined):
+            continue
         _append_pulled(item, lines)
         lines.append("")
     for raw in pending:
@@ -337,7 +341,8 @@ def _append_preface(preface: list[str], lines: list[str]) -> None:
 
 _CHAPTER_LINE = re.compile(r"^Chapter\s+(\d+)\s*#\s*(.*)$", re.I)
 _TRAILER = re.compile(r"^and\s+problems?\b", re.I)
-_HINT_HEADER = re.compile(r"^(?:\*+\s*)?(?:notes|hints?)\b", re.I)
+_HINT_HEADER = re.compile(r"^(?:\*+\s*)?(?:notes|hints?|clarifications?)\b", re.I)
+_BOOK_POINTER_NOTE = re.compile(r"\s+\b(?:from|in)\s+the\s+(?:book|textbook)\b", re.I)
 
 
 def _sheet_notes(
@@ -364,7 +369,7 @@ def _sheet_notes(
             chapters.append(first)
         elif _TRAILER.match(first):
             trailers.append(first)
-        elif verstraete and (_HINT_HEADER.match(first) or _NOTE_ITEM.match(first) or from_notes):
+        elif from_notes or _HINT_HEADER.match(first) or _NOTE_ITEM.match(first):
             hints.append(text)
         else:
             pending.append(text)
@@ -424,6 +429,62 @@ def _split_cover(
         else:
             pulled.append(item)
     return listed, locals_, pulled
+
+
+def _inlined_keys(items: list[ResolvedProblem]) -> set[tuple[str, tuple[str, ...]]]:
+    """Book objects already printed inside a local problem."""
+    keys: set[tuple[str, tuple[str, ...]]] = set()
+    for item in items:
+        if item.status != "local":
+            continue
+        for attachment in item.attachments:
+            if _is_missing(attachment) or not attachment.numbers:
+                continue
+            keys.add(((attachment.kind or "").lower(), tuple(attachment.numbers)))
+    return keys
+
+
+def _already_inlined(item: ResolvedProblem, keys: set[tuple[str, tuple[str, ...]]]) -> bool:
+    ref = item.ref
+    numbers: list[str] = []
+    if ref.chapter is not None:
+        numbers.append(str(ref.chapter))
+    if ref.section is not None:
+        numbers.append(str(ref.section))
+    if ref.number is not None:
+        numbers.append(str(ref.number))
+    if not numbers:
+        return False
+    return (ref.role, tuple(numbers)) in keys
+
+
+def _local_has_inlined_statement(item: ResolvedProblem) -> bool:
+    for attachment in item.attachments:
+        if _is_missing(attachment):
+            continue
+        kind = (attachment.kind or "").lower()
+        if kind not in _INLINED_KINDS:
+            continue
+        if (attachment.text or "").strip() or attachment.bbox or attachment.image_path:
+            return True
+    return False
+
+
+_INLINED_KINDS = {
+    "question",
+    "exercise",
+    "problem",
+    "example",
+    "tryit",
+    "conceptual",
+    "theorem",
+    "lemma",
+    "definition",
+    "corollary",
+    "figure",
+    "table",
+    "case",
+}
 
 
 def _is_chapter_question(item: ResolvedProblem) -> bool:
@@ -502,10 +563,17 @@ def _append_cover_local(item: ResolvedProblem, lines: list[str]) -> None:
             lines.extend(_prefix_first(r"  \item[(" + label + ")] ", _prose_lines(part, wrap=True)))
         lines.append(r"\end{enumerate}")
     _append_attachments(item, lines)
-    # A cover-sheet local problem is the assignment, not a solved book question.
+    # The cited question is part of this problem. A blank solution is written
+    # only when that statement and the data it names are both on the sheet.
     gap = missing_statement(item.local_body or "", item.attachments)
     if gap:
         lines.append(r"\noindent\textbf{Incomplete:} " + escape_latex(gap) + ".")
+        return
+    if _chain_incomplete(item):
+        return
+    if _local_has_inlined_statement(item):
+        lines.append("")
+        lines.append(r"\sol")
 
 
 def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
@@ -515,7 +583,7 @@ def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
     if item.status == "unresolved":
         lines.append(r"\noindent Problem not found.")
     else:
-        body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
+        body = _problem_body(item)
         prose, givens = _partition_body(problem_prose(body))
         if prose.strip():
             lines.extend(_render_body(prose, style="larsen"))
@@ -529,6 +597,8 @@ def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
 
 
 def _append_notes(notes: list[str], lines: list[str]) -> None:
+    notes = [_BOOK_POINTER_NOTE.sub("", block).strip() for block in notes]
+    notes = [block for block in notes if block]
     entries = _hint_entries(notes)
     if not entries:
         return
@@ -610,7 +680,7 @@ def _append_larsen_problem(item: ResolvedProblem, lines: list[str], number: int)
             )
             lines.append(f"% NEAR: {escape_latex(near)}")
     else:
-        body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
+        body = _problem_body(item)
         if _needs_todo(item, body):
             lines.append("% TODO: check against figure")
     lines.append(r"\section*{" + _larsen_heading(item, number) + "}")
@@ -788,14 +858,27 @@ def _split_csv(text: str) -> list[str]:
     return pieces
 
 
+def _problem_body(item: ResolvedProblem) -> str:
+    """Book statement, then a sheet note that is not already in that statement."""
+    if item.status == "local":
+        return item.local_body or ""
+    book = item.match.text if item.match else ""
+    extra = (item.local_body or "").strip()
+    if not extra:
+        return book
+    if not book.strip():
+        return extra
+    return f"{book.rstrip()}\n{extra}"
+
+
 def _render_body(text: str, style: str = "larsen") -> list[str]:
     split = _split_subparts(text)
     if split is None:
-        return _prose_lines(text, wrap=True)
+        return _render_prose_or_grid(text)
     intro, parts = split
     rows: list[str] = []
     if intro.strip():
-        rows.extend(_prose_lines(intro, wrap=True))
+        rows.extend(_render_prose_or_grid(intro))
         rows.append("")
     if style == "cover":
         rows.append(r"\begin{enumerate}[label=(\alph*), leftmargin=*]")
@@ -804,9 +887,46 @@ def _render_body(text: str, style: str = "larsen") -> list[str]:
         rows.append(r"\begin{enumerate}")
         indent = ""
     for label, part in parts:
-        rows.extend(_prefix_first(indent + r"\item[(" + label + ")] ", _prose_lines(part, wrap=True)))
+        rows.extend(_prefix_first(indent + r"\item[(" + label + ")] ", _render_prose_or_grid(part)))
     rows.append(r"\end{enumerate}")
     return rows
+
+
+def _render_prose_or_grid(text: str) -> list[str]:
+    """Prose stays prose. A run of pipe rows becomes a booktabs table."""
+    rendered: list[str] = []
+    prose: list[str] = []
+    grid: list[str] = []
+
+    def flush_prose() -> None:
+        if prose:
+            rendered.extend(_prose_lines("\n".join(prose), wrap=True))
+            prose.clear()
+
+    def flush_grid() -> None:
+        if len(grid) >= 2:
+            rows = [_line_cells(line) for line in grid]
+            width = max((len(row) for row in rows), default=0)
+            full = sum(len(row) == width for row in rows)
+            if width >= 2 and full >= 2:
+                padded = [row + [""] * (width - len(row)) for row in rows]
+                rendered.extend(_booktabs("", padded))
+                grid.clear()
+                return
+        prose.extend(grid)
+        grid.clear()
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if " | " in line:
+            flush_prose()
+            grid.append(line.strip())
+        else:
+            flush_grid()
+            if line.strip():
+                prose.append(line)
+    flush_grid()
+    flush_prose()
+    return rendered
 
 
 def _prefix_first(prefix: str, prose: list[str]) -> list[str]:
@@ -940,6 +1060,8 @@ def _append_attachments(item: ResolvedProblem, lines: list[str]) -> None:
 
 
 def _needs_tables(items: list[ResolvedProblem]) -> bool:
+    if any(" | " in _problem_body(item) for item in items):
+        return True
     return any(
         (attachment.kind or "").lower() in _TABLE_KINDS and (attachment.text or "").strip()
         for item in items

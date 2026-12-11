@@ -68,6 +68,11 @@ _STATEMENT_LABEL = re.compile(
     re.I,
 )
 _NUMBER_CELL = re.compile(r"[-−–]?\d+(?:\.\d+)?")
+# ISLR prints "Exercises / Conceptual / 1." rather than "Conceptual Exercise 1".
+_LIST_MODE = re.compile(r"^(Conceptual|Applied)$", re.I)
+_SECTION_ONLY = re.compile(r"^(\d+)\.(\d+)$")
+_ITEM_LINE = re.compile(r"^(\d+)\.\s+(\S.*)$")
+_RUNNING_HEADER = re.compile(r"^\d+\.\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,5}$")
 _ROW_SLACK = 3.0
 
 
@@ -110,6 +115,7 @@ def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObj
     heights = {page.number: page.height for page in pages}
     graphics = {page.number: page.graphics for page in pages}
     kinds = [_classify(line.text, default_role) for line in lines]
+    _mark_exercise_lists(lines, kinds)
     chapter: int | None = None
     objects: list[IndexedObject] = []
     index = 0
@@ -136,6 +142,74 @@ def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObj
         )
         index = cursor
     return objects
+
+
+def _mark_exercise_lists(lines: list[TextLine], kinds: list[tuple[str, object]]) -> None:
+    """Numbered items under Conceptual or Applied become exercises.
+
+    The list is sequential. A running header such as "2. Statistical Learning"
+    is not the next item. A later chapter title ends the list.
+    """
+    chapter: int | None = None
+    mode: str | None = None
+    nxt: int | None = None
+    for index, line in enumerate(lines):
+        text = " ".join(line.text.split())
+        kind, payload = kinds[index]
+        if kind == "heading" and isinstance(payload, int):
+            chapter = payload
+            # "2.4 Exercises" is the exercises section, not the next chapter.
+            if "exercise" not in text.lower():
+                mode = None
+                nxt = None
+            continue
+        if kind == "label":
+            continue
+        if text.lower() == "exercises":
+            kinds[index] = ("heading", None)
+            mode = None
+            nxt = None
+            continue
+        if _LIST_MODE.match(text):
+            kinds[index] = ("heading", None)
+            mode = text.lower()
+            if mode == "conceptual" or nxt is None:
+                nxt = 1
+            continue
+        section = _SECTION_ONLY.match(text)
+        if section and _exercises_soon(lines, index):
+            chapter = int(section.group(1))
+            continue
+        if mode is None or nxt is None:
+            continue
+        header = _RUNNING_HEADER.match(text)
+        if header:
+            title_number = int(text.split(".", 1)[0])
+            if chapter is not None and title_number != chapter:
+                mode = None
+                nxt = None
+            continue
+        item = _ITEM_LINE.match(text)
+        if item is None or int(item.group(1)) != nxt:
+            continue
+        number = item.group(1)
+        numbers = (str(chapter), number) if chapter is not None else (number,)
+        if mode == "conceptual":
+            kinds[index] = ("label", ("conceptual", numbers, None, item.group(2)))
+        else:
+            kinds[index] = ("label", ("exercise", numbers, "Applied", item.group(2)))
+        nxt = int(number) + 1
+
+
+def _exercises_soon(lines: list[TextLine], index: int) -> bool:
+    """A bare section number just above an Exercises heading sets the chapter."""
+    for step in range(1, 4):
+        cursor = index + step
+        if cursor >= len(lines):
+            return False
+        if " ".join(lines[cursor].text.split()).lower() == "exercises":
+            return True
+    return False
 
 
 def _classify(text: str, default_role: str = "problem") -> tuple[str, object]:
@@ -281,7 +355,11 @@ def _text_keeping_grids(lines: list[TextLine]) -> str:
             parts.append("\n".join(records))
             index += len(records)
             continue
-        prose.append(line_text(visual[index]))
+        piece = line_text(visual[index])
+        if _RUNNING_HEADER.match(piece.strip()):
+            index += 1
+            continue
+        prose.append(piece)
         index += 1
     flush()
     return "\n".join(parts)

@@ -14,26 +14,102 @@
 \renewcommand{\arraystretch}{1.1}
 \newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
-\title{Homework Odd problems\\ MATH 310}
+\title{Homework 8, Math 181B fall 2026\\ Course}
 \author{Your Name}
-\date{Due Friday}
+\date{Due date}
 
 \begin{document}
 \maketitle
 
+\noindent Relevant section in textbook by Larsen and Marx: 11.3.
+Relevant lecture notes: Lecture 23, Lecture 24, Lecture 25, and Lecture 26.
+
 %--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 4.2, Problem 1
-\section*{Problem 1 (4.2.1)}
-Add the two readings marked token-odd-4-2-1. The readings are in Table 4.21.
+% SOURCE: Textbook p. 555, Section 11.3, Problem 1
+\section*{Problem 1 (11.3.1)}
 
 \begin{center}
-\tabtitle{Table 4.21}
+\begin{tabular}{lcc}
+\toprule
+556 Chapter 11 Regression Fit a straight line to these data and test that the slope is zero. Use a two-sided alternative and the 0.05 level of significance. 11.3.1. Insect flight ability can be measured in a labora- Distance Flown, y tory by attaching the insect to a nearly frictionless rotat- Age, x (weeks) & (thousand meters) ing arm with a thin wire. The ``tethered'' insect then flies in circles until exhausted. The nonstop distance flown can & \\
+\midrule
+1 & 12.6 & \\
+easily be calculated from the number of revolutions made & 2 & 11.6\\
+by the arm. The following are measurements of this sort & 3 & 6.8\\
+made on Culex tarsalis mosquitos of four different ages. & 4 & 9.2\\
+\bottomrule
+\end{tabular}
+\end{center}
+The response variable is the average distance flown until exhaustion for forty females of the species (159).
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-11-3-1.png}
+
+{\small Figure 11.3.1.}
+\end{center}
+
+\begin{center}
+\tabtitle{Figure 11.3.1.}
 \begin{tabular}{cc}
 \toprule
-Label & Value\\
+1 & 2y + 2\\
 \midrule
-One & 13\\
-Two & 29\\
+2 & 3x + 2\\
+3 & 6x + 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-3-1.png}
+
+{\small Table crop.}
+\end{center}
+
+\noindent\textit{Theorem 4.6.2.} , and  2
+
+\begin{center}
+\tabtitle{Table 11.3.1. 552 Chapter 11 Regression Section 11.3 The Linear Model 553 (Case Study 11.3.1 continued) Theorem | Let (x1,Y1), (x2,Y2), . . . , and (xn,Yn) be a set of points that satisfy the assumptions 11.3.6 | n and it follows that   n |   n n-2 n i=1 n | xiyi - | xi | yi ⎡ | ⎤  n |  n s | s n | x2 | - | xi ⎢⎢⎢⎢⎣ | ⎥⎥⎥⎥⎦ i $\beta$ˆ1 -t$\alpha$/2,n-2 $\cdot$ | ! | , $\beta$ˆ1 + t$\alpha$/2,n-2 $\cdot$ | ! i=1 | i=1 n | n (xi -x¯)2 | (xi -x¯)2 = 0.0601 i=1 | i=1 21(109,957,100) -(45,110)2 and is a 100(1 -$\alpha$)\% confidence interval for $\beta$1. n | n yi -$\beta$ˆ1 | xi Proof | Let Tn-2 denote a Student t random variable with n-2 degrees of freedom, i=1 | i=1 $\beta$ˆ0 = n P(-t$\alpha$/2,n-2 $\leq$ Tn-2 $\leq$ t$\alpha$/2,n-2) = 1 -$\alpha$ = 15.771 21 Substitute the expression for Tn-2 given in Theorem 11.3.4 and isolate $\beta$1 in the cen- The two other quantities needed for the test statistic are ter of the inequalities. The resulting endpoints will be the expressions appearing Cigarette | CHD Mortality 2 Consumption per | per 100,000 in the statement of the theorem.  | n |  | n | 1 |  (xi -x¯)2 = | x2 | i - | xi n   1 = 109,957,100 - | (45,100)2 = 13,056,523.81 21 ! n (xi -x¯)2 = $\sqrt{}$13,056,523.81 = 3,613.38. so i=1  21 |   |  | 21 |  | 21 1 s2 = | y2 | i -$\beta$ˆ0 | yi -$\beta$ˆ1 | xiyi 21 -2 = 1 19[529,321.58 -(15.766)(3,042.2) -(0.0601)(7,319,602)] = 2,181.588 and s = $\sqrt{}$2,181.588 = 46.707 To test H0: $\beta$1 = 0 versus H0: $\beta$1 > 0 at the $\alpha$ = 0.05 level of significance, we should reject the null hypothesis if t $\geq$ t.05,19 = 1.7291. But $\beta$ˆ1 -$\beta$′ | 0.0601 -0 1 n | 46.707/3,613.38  | 21 |  | 21 s | (xi -x¯)2 xi = 45,110 | yi = 3,042.2 i=1 i=1 | i=1  | 21 |  | 21 = 4.65 x2 | i = 109,957,100 | y2 | i = 529,321.58 so our conclusion is clear-cut---reject H0. It would appear that the level of CHD  mortality in a country is affected by its citizens' smoking habits. More specifically, as the number of people who smoke increases, so will the number who die of i=1 (Continued on next page)}
+\begin{tabular}{lcc}
+\toprule
+of the simple linear model, and let s2 = & 1 & (yi -$\beta$ˆ0 -$\beta$ˆ1xi)2. Then\\
+\midrule
+i=1 & i=1 & i=1\\
+$\beta$ˆ1 = &  & 2\\
+= & 21(7,319,602) & -(45,110)(3,042.2)\\
+in & which & case\\
+= & 3,042.2 & -0.0601(45,110)\\
+ &  & n\\
+Country & Adult per Year, x & (ages 35--64), y\\
+United States & 3900 & 256.9\\
+i=1 & i=1 & i=1\\
+Canada & 3350 & 211.6\\
+Australia & 3220 & 238.1\\
+New Zealand & 3220 & 211.8\\
+United Kingdom & 2790 & 194.1\\
+Switzerland & 2780 & 124.5\\
+Ireland & 2770 & 187.3\\
+Iceland & 2290 & 110.5\\
+From & Equation & 11.3.5,\\
+Finland & 2160 & 233.1\\
+West Germany & 1890 & 150.3\\
+Netherlands & 1810 & 124.7\\
+i=1 & i=1 & i=1\\
+Greece & 1800 & 41.2\\
+Austria & 1770 & 182.1\\
+Belgium & 1700 & 118.1\\
+Mexico & 1680 & 31.9\\
+Italy & 1510 & 114.3\\
+Denmark & 1500 & 144.9\\
+France & 1410 & 59.7\\
+Sweden & 1270 & 126.9\\
+Spain & 1200 & 43.9\\
+Norway & 1090 & 136.3\\
+From & Table & 11.3.1,\\
+t = & ! & =\\
+i=1 & 21 & i=1\\
+xiyi & = & 7,319,602\\
+coronary & heart & disease.\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -43,18 +119,161 @@ Two & 29\\
 \end{solution}
 
 %--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 4.2, Problem 3
-\section*{Problem 2 (4.2.3)}
-Add the two readings marked token-odd-4-2-3. The readings are in Table 4.23.
+% SOURCE: Textbook p. 556, Section 11.3, Problem 2
+% Parts requested: (a), (b)
+\section*{Problem 2 (11.3.2, parts (a) and (b))}
+The best straight line through the Massachusetts funding/graduation rate data described in Question 11.2.7 has the equation y = 81.088+0.412x, where s =
+11.78848.
+
+\begin{enumerate}
+\item[(a)] Construct a 95\% confidence interval for $\beta$1.
+\item[(b)] What does your answer to part
+\item[(a)] imply about the outcome of testing H0: $\beta$1 = 0 versus H1: $\beta$1 ̸ = 0 at the $\alpha$ = 0.05 level of significance?
+\item[(c)] Graph the data and superimpose the regression line. How would you summarize these data, and their implica- tions, to a meeting of the state School Board?
+\end{enumerate}
 
 \begin{center}
-\tabtitle{Table 4.23}
+\includegraphics[width=\linewidth]{figures/figure-11-2-7.png}
+
+{\small Figure 11.2.7.}
+Section 11.2 The Method of Least Squares 533 which implies that ln y and x have a linear relationship. That being the case, the for- mulas of Theorem 11.2.1
+applied to x and ln y should yield the slope and y-intercept of Equation 11.2.2. Specifically,   n |   n n n | xi ln yi - | xi | ln yi i=1 | i=1 | i=1 b
+= | 2  n n n | x2 | i - | xi i=1 | i=1 and n | n ln yi -b | xi i=1 | i=1 ln a = n Comment | Transformations that induce linearity often require that the
+slope and/or y-intercept of the transformed model be transformed ``back'' to the origi- nal model. Here, for example, Theorem 11.2.1 leads to a formula for ln
+a, which means that the constant a appearing in the original exponential model is evaluated by calculating eln a. Figure 11.2.7 | y | y y = aebx (b > 0) y =
+aebx (b < 0) x | x If y = aebx, it is necessarily true that ln y = ln a + bx | (11.2.2)
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-2-7.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-2-7.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-11-3-2.png}
+
+{\small Figure 11.3.2.}
+\end{center}
+
+\begin{center}
+\tabtitle{Figure 11.3.2.}
 \begin{tabular}{cc}
 \toprule
-Label & Value\\
+⎡ & ⎤\\
 \midrule
-One & 17\\
-Two & 31\\
+i=1 & i=1\\
+= & (xi -x¯)2$\sigma$2\\
+$\partial$$\beta$0 & $\sigma$2\\
+n & 2\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-3-2.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-3-2.png}
+
+{\small Table crop.}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-3-2.png}
+
+{\small Table crop.}
+\end{center}
+
+\noindent\textit{Question 11.2.7.} 530 Chapter 11 Regression Spending per Pupil
+District | (in 1000s), x | Graduation Rate, y
+Dighton-Rehoboth | \$10.0 | 88.7
+Duxbury | \$10.2 | 93.2
+Tyngsborough | \$10.2 | 95.1
+Lynnﬁeld | \$10.3 | 94.0
+Southwick-Tolland | \$10.3 | 88.3
+Clinton | \$10.8 | 89.9
+Athol-Royalston | \$11.0 | 67.7
+Tantasqua | \$11.0 | 90.2
+Ayer | \$11.2 | 95.5
+Adams-Cheshire | \$11.6 | 75.2
+Danvers | \$12.1 | 84.6
+Lee | \$12.3 | 85.0
+Needham | \$12.6 | 94.8
+New Bedford | \$12.7 | 56.1
+Springﬁeld | \$12.9 | 54.4
+Manchester Essex | \$13.0 | 97.9
+Dedham | \$13.9 | 83.0
+Lexington | \$14.5 | 94.0
+Chatham | \$14.7 | 91.4
+Newton | \$15.5 | 94.2
+Blackstone Valley | \$16.4 | 97.2
+Concord Carlisle | \$17.5 | 94.4
+Pathﬁnder | \$18.1 | 78.6
+Nantucket | \$20.8 | 87.6
+Essex | \$22.4 | 93.3
+Provincetown | \$24.0 | 92.3
+Data from: profiles.doe.mass.edu/state--report/ppx.aspx. 11.2.7. The relationship between school funding and stu- dent performance continues to be a hotly
+debated polit- ical and philosophical issue. Typical of the data available are the following figures, showing the per-pupil expendi- tures and graduation rate
+for twenty-six randomly chosen districts in Massachusetts. Graph the data and superimpose the least squares line, y = a + bx. What would you conclude about the
+xy- relationship? Use the following sums:
+ | 26 |  | 26
+xi = 360 | yi = 2,256.6
+i=1 | i=1
+ | 26 |  | 26
+x2 | i = 5,365.08 | xiyi = 31,402
+i=1 | i=1
+
+\begin{center}
+\tabtitle{Table 11.2.7. Section 11.2 The Method of Least Squares 539 five largest colonies. tions, and ideas. In biology, it might refer to the change in size of a Drosophila population; in economics, to the proliferation of global markets; in political science, to the gradual acceptance of tax reform. Prominent among the many growth mod- els capable of describing situations of this sort is one where changes in y are pro- portional to their present magnitudes and to their distance from an upper limit L. In that case, dy | y | dy dx = k | L-y, where k and L are constants. Then | y(L-y) = | k dx or L-y ing for y yields the logistic equation L 1 + ea+bx where a, b, and L are constants. For different values of a and b, Equation 11.2.5 gen- erates a variety of S-shaped curves. To linearize Equation 11.2.5, we start with its reciprocal: 1 y = 1 + ea+bx L Therefore, L y = 1 + ea+bx and y Equivalently,  y  y x increases. In practice, L is often estimated simply by plotting the data and ``eye- balling'' the y-asymptote.}
+\begin{tabular}{lc}
+\toprule
+Logistic Regression & Growth is a fundamental characteristic of organisms, institu-\\
+\midrule
+ & \\
+ & \\
+1 & y\\
+L $\cdot$ ln & = kx + c, where c is a constant of integration. Exponentiating and solv-\\
+y = & (11.2.5)\\
+L & -y\\
+= & ea+bx\\
+L & -y\\
+ln & = a + bx\\
+L & -y\\
+which implies that ln & is linear with x.\\
+Comment & The parameter L is interpreted as the limit to which y is converging as\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textit{Theorem 4.6.2.} , and  2
+
+\begin{center}
+\tabtitle{Table 11.3.2. 554 Chapter 11 Regression (Case Study 11.3.2 continued) 16,000 14,000 12,000 y = 8188.67 + 748.41x 10,000 Price (\$) of used Toyota Camry, y | 8,000 6,000 4,000 2,000 0 2004 | 2006 | 2008 | 2010 | 2012 | 2014 Year, x Year after | Suggested (Continued on next page)}
+\begin{tabular}{ccc}
+\toprule
+Year & 2005 & Retail Price (\$)\\
+\midrule
+2005 & 0 & 7,935\\
+2006 & 1 & 8,495\\
+2007 & 2 & 10,160\\
+2008 & 3 & 10,817\\
+2009 & 4 & 11,078\\
+2010 & 5 & 11,967\\
+2011 & 6 & 12,658\\
+2012 & 7 & 13,844\\
+2013 & 8 & 13,982\\
+2014 & 9 & 14,629\\
+Data & from: & kbb.com\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -64,18 +283,175 @@ Two & 31\\
 \end{solution}
 
 %--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 4.2, Problem 5
-\section*{Problem 3 (4.2.5)}
-Add the two readings marked token-odd-4-2-5. The readings are in Table 4.25.
+% SOURCE: Textbook p. 556, Section 11.3, Problem 5
+\section*{Problem 3 (11.3.5)}
+Suppose a total of n = 9 measurements are to be taken on a simple linear model, where the xi's will be set equal to 1, 2, . . . , and 9. If the variance
+associated with the xy-relationship is known to be 45.0, what is the probabil- ity that the estimated slope will be within 1.5 units of the true slope?
 
 \begin{center}
-\tabtitle{Table 4.25}
+\includegraphics[width=\linewidth]{figures/figure-11-3-5.png}
+
+{\small Figure 11.3.5.}
+\end{center}
+
+\begin{center}
+\tabtitle{Figure 11.3.5.}
 \begin{tabular}{cc}
 \toprule
-Label & Value\\
+t = & (\\
 \midrule
-One & 19\\
-Two & 37\\
+1 & 1\\
+i=1 & i=1\\
+ & 6\\
+i=1 & and\\
+ & 6\\
+s = & = 34.41\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textit{Theorem 4.6.2.} , and  2
+
+\begin{solution}
+
+\end{solution}
+
+%--------------------------------------------------
+% SOURCE: Textbook p. 556, Section 11.3, Problem 13
+\section*{Problem 4 (11.3.13)}
+State the decision rule and the conclusion if H0: $\sigma$2 = 12.6 is to be tested against H1: $\sigma$2̸ = 12.6 where n = 24, s2 = 18.2, and $\alpha$ = 0.05.
+. The problem does not specify
+$\sigma$2. It should be the variance in linear regression model.
+
+\noindent\textit{Theorem 4.6.2.} , and  2
+
+\begin{solution}
+
+\end{solution}
+
+%--------------------------------------------------
+% SOURCE: Textbook p. 562, Section 11.3, Problem 16
+\section*{Problem 5 (11.3.16)}
+Regression techniques can be very useful in situ- ations where one variable---say, y---is difficult to measure but x is not. Once such an xy-relationship has
+been ``cali- brated,'' based on a set of (xi, yi)'s, future values of Y can be easily estimated using $\beta$ˆ0 + $\beta$ˆ1x. Determining the vol- ume of an
+irregularly shaped object, for example, is of- ten difficult, but weighing that object is likely to be easy. The following table shows the weights (in
+kilograms) and the volumes (in cubic decimeters) of eighteen children be- tween the ages of five and eight (15). The estimated re- gression line has the
+equation y = -0.104+0.988x, where s = 0.202.
+
+\begin{enumerate}
+\item[(a)] Construct a 95\% confidence interval for E(Y|14.0).
+\item[(b)] Construct a 95\% prediction interval for the volume of a child weighing 14.0 kilograms.
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Weight, x & Volume, y & Weight, x & Volume, y\\
+\midrule
+17.1 & 16.7 & 15.8 & 15.2\\
+10.5 & 10.4 & 15.1 & 14.8\\
+13.8 & 13.5 & 12.1 & 11.9\\
+15.7 & 15.7 & 18.4 & 18.3\\
+11.9 & 11.6 & 17.1 & 16.7\\
+10.4 & 10.2 & 16.7 & 16.6\\
+15.0 & 14.5 & 16.5 & 15.9\\
+16.0 & 15.8 & 15.1 & 15.1\\
+17.8 & 17.6 & 15.1 & 14.5\\
+\bottomrule
+\end{tabular}
+\end{center}
+. You can directly use x¯ = 15.0
+i=1(xi -x¯)2 = 96.39.
+and P18
+\end{enumerate}
+
+\noindent\textit{Theorem 4.6.2.} , and  2
+
+\begin{solution}
+
+\end{solution}
+
+%--------------------------------------------------
+% SOURCE: Textbook p. 562, Section 11.3, Problem 18
+\section*{Problem 6 (11.3.18)}
+For the CHD mortality data of Case Study 11.3.1, construct a 99\% confidence interval for the expected death rate in a country where the cigarette consumption
+is 2500 per adult per year. Is a public health official more likely to be interested in a 99\% confidence interval for E(Y | 2500) or a 99\% prediction interval
+for Y when x = 2500?
+. You can directly use the values
+of relevant estimates which have been computed in the solution of Case Study 11.3.1.
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/figure-11-3-1.png}
+
+{\small Figure 11.3.1.}
+\end{center}
+
+\begin{center}
+\tabtitle{Figure 11.3.1.}
+\begin{tabular}{cc}
+\toprule
+1 & 2y + 2\\
+\midrule
+2 & 3x + 2\\
+3 & 6x + 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/table-11-3-1.png}
+
+{\small Table crop.}
+\end{center}
+
+\noindent\textit{Case 11.3.1.} CASE STUDY 11.3.1 By late 1971, all cigarette packs had to be labeled with the words, ``Warning: The Surgeon General Has Determined That Smoking Is Dangerous To
+Your Health.'' The case against smoking rested heavily on statistical, rather than laboratory, evidence. Extensive surveys of smokers and nonsmokers had re-
+vealed the former to have much higher risks of dying from a variety of causes, including heart disease. Typical of that research are the data in Table 11.3.1,
+showing the an- nual cigarette consumption, x, and the corresponding mortality rate, Y, due to coronary heart disease (CHD) for twenty-one countries (124). Do
+these data support the suspicion that smoking contributes to CHD mortality? Test H0: $\beta$1 = 0 versus H1: $\beta$1 > 0 at the $\alpha$ = 0.05 level of
+significance.
+
+\begin{center}
+\tabtitle{Table 11.3.1. 552 Chapter 11 Regression Section 11.3 The Linear Model 553 (Case Study 11.3.1 continued) Theorem | Let (x1,Y1), (x2,Y2), . . . , and (xn,Yn) be a set of points that satisfy the assumptions 11.3.6 | n and it follows that   n |   n n-2 n i=1 n | xiyi - | xi | yi ⎡ | ⎤  n |  n s | s n | x2 | - | xi ⎢⎢⎢⎢⎣ | ⎥⎥⎥⎥⎦ i $\beta$ˆ1 -t$\alpha$/2,n-2 $\cdot$ | ! | , $\beta$ˆ1 + t$\alpha$/2,n-2 $\cdot$ | ! i=1 | i=1 n | n (xi -x¯)2 | (xi -x¯)2 = 0.0601 i=1 | i=1 21(109,957,100) -(45,110)2 and is a 100(1 -$\alpha$)\% confidence interval for $\beta$1. n | n yi -$\beta$ˆ1 | xi Proof | Let Tn-2 denote a Student t random variable with n-2 degrees of freedom, i=1 | i=1 $\beta$ˆ0 = n P(-t$\alpha$/2,n-2 $\leq$ Tn-2 $\leq$ t$\alpha$/2,n-2) = 1 -$\alpha$ = 15.771 21 Substitute the expression for Tn-2 given in Theorem 11.3.4 and isolate $\beta$1 in the cen- The two other quantities needed for the test statistic are ter of the inequalities. The resulting endpoints will be the expressions appearing Cigarette | CHD Mortality 2 Consumption per | per 100,000 in the statement of the theorem.  | n |  | n | 1 |  (xi -x¯)2 = | x2 | i - | xi n   1 = 109,957,100 - | (45,100)2 = 13,056,523.81 21 ! n (xi -x¯)2 = $\sqrt{}$13,056,523.81 = 3,613.38. so i=1  21 |   |  | 21 |  | 21 1 s2 = | y2 | i -$\beta$ˆ0 | yi -$\beta$ˆ1 | xiyi 21 -2 = 1 19[529,321.58 -(15.766)(3,042.2) -(0.0601)(7,319,602)] = 2,181.588 and s = $\sqrt{}$2,181.588 = 46.707 To test H0: $\beta$1 = 0 versus H0: $\beta$1 > 0 at the $\alpha$ = 0.05 level of significance, we should reject the null hypothesis if t $\geq$ t.05,19 = 1.7291. But $\beta$ˆ1 -$\beta$′ | 0.0601 -0 1 n | 46.707/3,613.38  | 21 |  | 21 s | (xi -x¯)2 xi = 45,110 | yi = 3,042.2 i=1 i=1 | i=1  | 21 |  | 21 = 4.65 x2 | i = 109,957,100 | y2 | i = 529,321.58 so our conclusion is clear-cut---reject H0. It would appear that the level of CHD  mortality in a country is affected by its citizens' smoking habits. More specifically, as the number of people who smoke increases, so will the number who die of i=1 (Continued on next page)}
+\begin{tabular}{lcc}
+\toprule
+of the simple linear model, and let s2 = & 1 & (yi -$\beta$ˆ0 -$\beta$ˆ1xi)2. Then\\
+\midrule
+i=1 & i=1 & i=1\\
+$\beta$ˆ1 = &  & 2\\
+= & 21(7,319,602) & -(45,110)(3,042.2)\\
+in & which & case\\
+= & 3,042.2 & -0.0601(45,110)\\
+ &  & n\\
+Country & Adult per Year, x & (ages 35--64), y\\
+United States & 3900 & 256.9\\
+i=1 & i=1 & i=1\\
+Canada & 3350 & 211.6\\
+Australia & 3220 & 238.1\\
+New Zealand & 3220 & 211.8\\
+United Kingdom & 2790 & 194.1\\
+Switzerland & 2780 & 124.5\\
+Ireland & 2770 & 187.3\\
+Iceland & 2290 & 110.5\\
+From & Equation & 11.3.5,\\
+Finland & 2160 & 233.1\\
+West Germany & 1890 & 150.3\\
+Netherlands & 1810 & 124.7\\
+i=1 & i=1 & i=1\\
+Greece & 1800 & 41.2\\
+Austria & 1770 & 182.1\\
+Belgium & 1700 & 118.1\\
+Mexico & 1680 & 31.9\\
+Italy & 1510 & 114.3\\
+Denmark & 1500 & 144.9\\
+France & 1410 & 59.7\\
+Sweden & 1270 & 126.9\\
+Spain & 1200 & 43.9\\
+Norway & 1090 & 136.3\\
+From & Table & 11.3.1,\\
+t = & ! & =\\
+i=1 & 21 & i=1\\
+xiyi & = & 7,319,602\\
+coronary & heart & disease.\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -85,42 +461,11 @@ Two & 37\\
 \end{solution}
 
 %--------------------------------------------------
-% SOURCE: Textbook p. 1, Section 4.2, Problem 7
-\section*{Problem 4 (4.2.7)}
-Add the two readings marked token-odd-4-2-7. The readings are in Table 4.27.
+% SOURCE: Textbook p. 563, Section 11.3, Problem 24
+\section*{Problem 7 (11.3.24)}
+Show that  | n |  | n |  | n (Yi -Y¯ )2 = | (Yi -Yˆi)2 + | ( Yˆi -Y¯ )2 i=1 | i=1 | i=1 for any set of points (xi,Yi), i = 1, 2, . . . , n.
 
-\begin{center}
-\tabtitle{Table 4.27}
-\begin{tabular}{cc}
-\toprule
-Label & Value\\
-\midrule
-One & 23\\
-Two & 41\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{solution}
-
-\end{solution}
-
-%--------------------------------------------------
-% SOURCE: Textbook p. 2, Section 4.2, Problem 9
-\section*{Problem 5 (4.2.9)}
-Add the two readings marked token-odd-4-2-9. The readings are in Table 4.29.
-
-\begin{center}
-\tabtitle{Table 4.29}
-\begin{tabular}{cc}
-\toprule
-Label & Value\\
-\midrule
-One & 43\\
-Two & 47\\
-\bottomrule
-\end{tabular}
-\end{center}
+\noindent\textit{Theorem 4.6.2.} , and  2
 
 \begin{solution}
 
