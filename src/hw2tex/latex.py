@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from hw2tex.models import Attachment, ParseResult, ResolvedProblem
+from hw2tex.resolve import missing_statement, problem_prose
 
 # Unicode replacements are restored after specials are escaped, so the dollars
 # stay in math mode and the sheet compiles with pdfLaTeX.
@@ -194,6 +195,9 @@ def _render_larsen(
         r"\newcommand{\E}{\mathbb{E}}",
         r"\newcommand{\Var}{\operatorname{Var}}",
         r"\newcommand{\bhat}{\hat{\beta}}",
+        r"\newcommand{\mutilde}{\tilde{\mu}}",
+        r"\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}",
+        r"\renewcommand{\arraystretch}{1.1}",
         r"\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}",
         "",
         r"\title{" + escape_latex(heading) + r"\\ " + escape_latex(course) + "}",
@@ -236,7 +240,13 @@ def _render_verstraete(
         r"\usepackage{enumitem}",
     ]
     if _needs_tables(listed + locals_ + pulled):
-        lines.extend([r"\usepackage{booktabs}", r"\usepackage{array}"])
+        lines.extend(
+            [
+                r"\usepackage{booktabs}",
+                r"\usepackage{array}",
+                r"\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}",
+            ]
+        )
     if _needs_graphics(listed + locals_ + pulled):
         lines.append(r"\usepackage{graphicx}")
     lines.extend(
@@ -493,6 +503,9 @@ def _append_cover_local(item: ResolvedProblem, lines: list[str]) -> None:
         lines.append(r"\end{enumerate}")
     _append_attachments(item, lines)
     # A cover-sheet local problem is the assignment, not a solved book question.
+    gap = missing_statement(item.local_body or "", item.attachments)
+    if gap:
+        lines.append(r"\noindent\textbf{Incomplete:} " + escape_latex(gap) + ".")
 
 
 def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
@@ -503,12 +516,14 @@ def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
         lines.append(r"\noindent Problem not found.")
     else:
         body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
-        prose, givens = _partition_body(body)
+        prose, givens = _partition_body(problem_prose(body))
         if prose.strip():
             lines.extend(_render_body(prose, style="larsen"))
         _append_attachments(item, lines)
         if givens:
             lines.extend(_render_givens(givens))
+        _finish_problem(item, lines, body, verstraete=True)
+        return
     lines.append("")
     lines.append(r"\sol")
 
@@ -602,12 +617,14 @@ def _append_larsen_problem(item: ResolvedProblem, lines: list[str], number: int)
     if item.status == "unresolved":
         lines.append(r"\noindent Problem not found.")
     else:
-        prose, givens = _partition_body(body)
+        prose, givens = _partition_body(problem_prose(body))
         if prose.strip():
             lines.extend(_render_body(prose, style="larsen"))
         _append_attachments(item, lines)
         if givens:
             lines.extend(_render_givens(givens))
+        _finish_problem(item, lines, body, verstraete=False)
+        return
     lines.append("")
     lines.append(r"\begin{solution}")
     lines.append("")
@@ -637,11 +654,6 @@ def _cite_label(item: ResolvedProblem) -> str:
         core = escape_latex(ref.raw)
     book = _book_label(ref.raw)
     head = f"{book} {core}".strip() if book else core
-    page = ref.page
-    if isinstance(page, tuple) and len(page) == 2:
-        head += rf", pp.\ {page[0]}--{page[1]}"
-    elif isinstance(page, int):
-        head += rf", p.\ {page}"
     if ref.parts:
         head += ", parts " + _parts_phrase(ref.parts)
     return head
@@ -808,7 +820,7 @@ def _split_subparts(text: str) -> tuple[str, list[tuple[str, str]]] | None:
     """Turn textbook (a)/(b) markers into list items. Leave short asides alone."""
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     lined = _split_part_lines(normalized)
-    if lined is not None:
+    if lined is not None and not _parts_still_inline(lined):
         return lined
     matches = list(_INLINE_PART.finditer(normalized))
     if len(matches) < 2:
@@ -823,6 +835,13 @@ def _split_subparts(text: str) -> tuple[str, list[tuple[str, str]]] | None:
         return None
     intro = normalized[: matches[0].start()].strip()
     return intro, list(zip(letters, pieces, strict=True))
+
+
+def _parts_still_inline(split: tuple[str, list[tuple[str, str]]]) -> bool:
+    """A part body can still hide (b) on the same line. An aside in the intro stays prose."""
+    _intro, parts = split
+    blob = "\n".join(part for _label, part in parts)
+    return len(_INLINE_PART.findall(blob)) >= 1
 
 
 def _split_part_lines(text: str) -> tuple[str, list[tuple[str, str]]] | None:
@@ -888,7 +907,7 @@ def _prose_lines(text: str, wrap: bool) -> list[str]:
     return lines
 
 
-def _wrap_lines(text: str, width: int = 100) -> list[str]:
+def _wrap_lines(text: str, width: int = 160) -> list[str]:
     if len(text) <= width:
         return [text]
     words = text.split(" ")
@@ -941,20 +960,29 @@ def _is_figure(attachment: Attachment) -> bool:
 
 def _render_figure(attachment: Attachment) -> list[str]:
     image = _image_path(attachment)
-    text = " ".join((attachment.text or "").split())
-    if not image and not text:
+    raw = attachment.text or ""
+    rows, prose = _partition_rows(raw)
+    prose_flat = " ".join(prose.split())
+    # No crop: scatter rows are a table. A caption sentence is not a picture.
+    if rows and not image:
+        caption = _figure_caption(attachment, prose_flat) if prose_flat else _figure_label(attachment).rstrip(".")
+        return _booktabs(caption, rows)
+    if not image and not raw.strip():
         return []
     lines = ["", r"\begin{center}"]
     if image:
         lines.append(rf"\includegraphics[width=\linewidth]{{{image}}}")
-    caption = _figure_caption(attachment, text)
+    caption_source = prose_flat if rows else " ".join(raw.split())
+    caption = _figure_caption(attachment, caption_source)
     if caption:
         if image:
             lines.append("")
         lines.append(r"{\small " + _promote(caption) + "}")
-    if text and text not in caption:
-        lines.extend(_prose_lines(attachment.text or "", wrap=True))
+    if not rows and raw.strip() and " ".join(raw.split()) not in caption:
+        lines.extend(_prose_lines(raw, wrap=True))
     lines.append(r"\end{center}")
+    if rows:
+        lines.extend(_booktabs(caption or _figure_label(attachment).rstrip("."), rows))
     return lines
 
 
@@ -986,8 +1014,49 @@ def _figure_label(attachment: Attachment) -> str:
     return "Figure."
 
 
+def _finish_problem(
+    item: ResolvedProblem,
+    lines: list[str],
+    body: str,
+    *,
+    verstraete: bool,
+) -> None:
+    """Blank solution only when the statement and the data it names are both here.
+
+    A matched label is not enough. A label doubled, a label plus a token, or a
+    named sample, table, figure, matching, boundary, or ``marked token-...``
+    with nothing attached stays incomplete and does not get a Solution line.
+    """
+    gap = missing_statement(body, item.attachments)
+    if gap:
+        lines.append(r"\noindent\textbf{Incomplete:} " + escape_latex(gap) + ".")
+        return
+    if _chain_incomplete(item):
+        return
+    if verstraete:
+        lines.append("")
+        lines.append(r"\sol")
+        return
+    lines.append("")
+    lines.append(r"\begin{solution}")
+    lines.append("")
+    lines.append(r"\end{solution}")
+
+
+def _chain_incomplete(item: ResolvedProblem) -> bool:
+    """A cited definition or exercise that is not in the index leaves the sheet open."""
+    return any(_is_missing(attachment) for attachment in item.attachments)
+
+
+def _is_missing(attachment: Attachment) -> bool:
+    return bool(getattr(attachment, "missing", False)) or (attachment.kind or "").lower() == "missing"
+
+
 def _render_block(attachment: Attachment) -> list[str]:
     kind = (attachment.kind or "note").lower()
+    if _is_missing(attachment):
+        label = (attachment.name or "").strip() or _block_heading(attachment)
+        return ["", r"\noindent " + escape_latex(f"{label} is missing.")]
     if kind in _TABLE_KINDS:
         return _render_table(attachment)
     text = attachment.text or ""
@@ -995,8 +1064,11 @@ def _render_block(attachment: Attachment) -> list[str]:
     if not text.strip() and not image:
         return []
     if text.strip():
-        prose = _prose_lines(text, wrap=True)
-        heading = escape_latex(_block_heading(attachment))
+        heading_plain = _block_heading(attachment)
+        prose = _prose_lines(_without_leading_label(heading_plain, text), wrap=True)
+        heading = escape_latex(heading_plain)
+        if kind == "definition":
+            return ["", r"\noindent\textbf{" + heading + ".}", "", *prose]
         return ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", prose)]
     return ["", rf"\noindent\includegraphics[width=\linewidth]{{{image}}}"]
 
@@ -1008,24 +1080,28 @@ def _render_table(attachment: Attachment) -> list[str]:
         if _image_path(attachment):
             return _render_figure(attachment)
         return []
-    title = escape_latex(_table_title(attachment))
-    rows = _table_rows(text)
-    lines = ["", r"\begin{center}", r"\begin{tabular}{" + (_colspec(rows) if rows else "c") + "}"]
+    rows, caption = _partition_rows(text)
+    title = _join_title(_table_title(attachment), caption if rows else "")
     if rows is None:
         lines = ["", r"\begin{center}"]
         if title:
-            lines.append(r"\textbf{" + title + r"}\\")
+            lines.append(r"\tabtitle{" + escape_latex(title) + "}")
         lines.extend(_prose_lines(text, wrap=True))
         lines.append(r"\end{center}")
         return lines
-    width = len(rows[0])
-    if title:
-        lines.append(rf"\multicolumn{{{width}}}{{c}}{{\textbf{{{title}}}}}\\")
+    return _booktabs(title, rows)
+
+
+def _booktabs(title: str, rows: list[list[str]]) -> list[str]:
+    """Caption command, then a real booktabs table. The command is not escaped."""
+    lines = ["", r"\begin{center}"]
+    shown = " ".join(title.split()).strip()
+    if shown:
+        lines.append(r"\tabtitle{" + escape_latex(shown) + "}")
+    lines.append(r"\begin{tabular}{" + _colspec(rows) + "}")
     lines.append(r"\toprule")
-    if len(rows) == 1:
-        lines.append(_table_row(rows[0]))
-    else:
-        lines.append(_table_row(rows[0]))
+    lines.append(_table_row(rows[0]))
+    if len(rows) > 1:
         lines.append(r"\midrule")
         for row in rows[1:]:
             lines.append(_table_row(row))
@@ -1033,6 +1109,27 @@ def _render_table(attachment: Attachment) -> list[str]:
     lines.append(r"\end{tabular}")
     lines.append(r"\end{center}")
     return lines
+
+
+def _join_title(title: str, caption: str) -> str:
+    caption = " ".join(caption.split()).strip()
+    title = " ".join(title.split()).strip()
+    if not caption:
+        return title
+    if not title or caption.lower().startswith(title.lower().rstrip(".")):
+        return caption
+    if title.endswith("."):
+        return f"{title} {caption}"
+    return f"{title}. {caption}"
+
+
+def _without_leading_label(heading: str, text: str) -> str:
+    """Drop a label the heading already prints, so the body does not repeat it."""
+    prefix = heading.strip().rstrip(".")
+    if not prefix:
+        return text
+    updated = re.sub(rf"^\s*{re.escape(prefix)}\s*\.?\s*", "", text, count=1, flags=re.I)
+    return updated if updated.strip() else text
 
 
 def _colspec(rows: list[list[str]]) -> str:
@@ -1049,28 +1146,41 @@ def _table_row(cells: list[str]) -> str:
 
 
 def _table_rows(text: str) -> list[list[str]] | None:
-    """Rows of cells. Uneven rows are padded so an attached table is not dropped."""
+    """Cell rows. A prose caption that is wider than the grid stays out of the cells."""
+    rows, _caption = _partition_rows(text)
+    return rows
+
+
+def _partition_rows(text: str) -> tuple[list[list[str]] | None, str]:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
-    lines = [line.strip() for line in normalized.split("\n") if line.strip()]
-    if len(lines) < 2:
-        return None
-    rows: list[list[str]] = []
-    for line in lines:
-        if "|" in line:
-            cells = [cell.strip() for cell in line.strip("|").split("|")]
-        elif "\t" in line:
-            cells = [cell.strip() for cell in line.split("\t")]
-        elif re.search(r" {2,}", line):
-            cells = [cell.strip() for cell in re.split(r" {2,}", line) if cell.strip()]
-        else:
-            cells = line.split()
-        if len(cells) < 1:
-            return None
-        rows.append(cells)
-    if all(len(row) < 2 for row in rows):
-        return None
-    width = max(len(row) for row in rows)
-    return [row + [""] * (width - len(row)) for row in rows]
+    raw_lines = [line.strip() for line in normalized.split("\n") if line.strip()]
+    if len(raw_lines) < 2:
+        return None, ""
+    parsed = [(line, _line_cells(line)) for line in raw_lines]
+    widths = [len(cells) for _, cells in parsed if len(cells) >= 2]
+    if not widths:
+        return None, ""
+    counts: dict[int, int] = {}
+    for width in widths:
+        counts[width] = counts.get(width, 0) + 1
+    width = max(counts, key=lambda item: (counts[item], -item))
+    if counts[width] < 2:
+        return None, ""
+    rows = [cells for _, cells in parsed if len(cells) == width]
+    caption = [line for line, cells in parsed if len(cells) != width]
+    if len(rows) < 2:
+        return None, ""
+    return rows, " ".join(caption)
+
+
+def _line_cells(line: str) -> list[str]:
+    if "|" in line:
+        return [cell.strip() for cell in line.strip().strip("|").split("|")]
+    if "\t" in line:
+        return [cell.strip() for cell in line.split("\t")]
+    if re.search(r" {2,}", line):
+        return [cell.strip() for cell in re.split(r" {2,}", line) if cell.strip()]
+    return line.split()
 
 
 def _table_title(attachment: Attachment) -> str:

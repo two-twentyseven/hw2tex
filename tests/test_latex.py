@@ -85,13 +85,13 @@ def test_overleaf_sheet_matches_golden_layout() -> None:
     assert r"\maketitle" in first
     assert r"\noindent Relevant sections in textbook: 3.2, 9.9.\\" in first
     assert r"Relevant lecture notes: Lecture 1." in first
-    assert r"\section*{Problem 1 (3.2.5, p.\ 123, parts (a) and (b))}" in first
+    assert r"\section*{Problem 1 (3.2.5, parts (a) and (b))}" in first
     assert r"\section*{Problem 2 (9.9.4)}" in first
     assert r"\section*{Problem 3 (Section banana: 5)}" in first
     assert r"\section*{Relevant" not in first
     assert r"\includegraphics[width=\linewidth]{figures/p3-2-5.png}" in first
     assert "figures/table-4-2.png" not in first
-    assert r"\multicolumn{2}{c}{\textbf{Table 4.2}}" in first
+    assert r"\tabtitle{Table 4.2}" in first
     assert r"\begin{tabular}{cc}" in first
     assert r"\toprule" in first
     assert r"\midrule" in first

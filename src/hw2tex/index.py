@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from hw2tex.config import BookConfig
@@ -56,6 +57,15 @@ _CONTENT_ROLES = {
     "table",
     "case",
 }
+_STATEMENT_ROLES = {"theorem", "lemma", "definition", "corollary"}
+# The label is not part of the statement. "Theorem 2.1" stops before ".10" or ".1.1".
+_STATEMENT_LABEL = re.compile(
+    r"^(?:Theorem|Lemma|Definition|Corollary)"
+    r"\s+\d+(?:\.\d+)*"
+    r"(?:\s*\([^)]*\))?"
+    r"\s*[.:]?\s*",
+    re.I,
+)
 _NUMBER_CELL = re.compile(r"[-−–]?\d+(?:\.\d+)?")
 _ROW_SLACK = 3.0
 
@@ -208,11 +218,31 @@ def _object_text(role: str, body: list[TextLine]) -> str:
     """Join prose with spaces. Keep a table's cells as rows, not only its caption.
 
     Cells that share a baseline become one row. A caption that is not a grid
-    stays in the text. Missing cells are left missing.
+    stays in the text. Missing cells are left missing. A theorem, lemma,
+    definition, or corollary stores its statement, not a second copy of the label.
     """
     if role == "table" and len(body) > 1:
         return _table_text(body[1:])
+    if role in _STATEMENT_ROLES:
+        return _statement_text(body)
     return _text_keeping_grids(body)
+
+
+def _statement_text(body: list[TextLine]) -> str:
+    """Textbook sentence for a numbered result. The label line is not the statement."""
+    if not body:
+        return ""
+    lines = list(body)
+    first = lines[0].text.strip()
+    rest = _STATEMENT_LABEL.sub("", first, count=1).strip()
+    if rest != first:
+        if rest:
+            lines[0] = replace(lines[0], text=rest)
+        else:
+            lines = lines[1:]
+    if not lines:
+        return ""
+    return _text_keeping_grids(lines)
 
 
 def _table_text(lines: list[TextLine]) -> str:
@@ -233,6 +263,9 @@ def _text_keeping_grids(lines: list[TextLine]) -> str:
             parts.append(" ".join(prose))
             prose.clear()
 
+    def line_text(row: list[TextLine]) -> str:
+        return _format_row(row) if len(row) > 1 else row[0].text
+
     index = 0
     while index < len(visual):
         run = _grid_run(visual, index)
@@ -241,8 +274,13 @@ def _text_keeping_grids(lines: list[TextLine]) -> str:
             parts.append("\n".join(_format_row(row) for row in run))
             index += len(run)
             continue
-        row = visual[index]
-        prose.append(_format_row(row) if len(row) > 1 else row[0].text)
+        records = _record_run(visual, index, line_text)
+        if records:
+            flush()
+            parts.append("\n".join(records))
+            index += len(records)
+            continue
+        prose.append(line_text(visual[index]))
         index += 1
     flush()
     return "\n".join(parts)
@@ -267,6 +305,64 @@ def _is_grid_row(row: list[TextLine]) -> bool:
 
 def _row_has_number(row: list[TextLine]) -> bool:
     return any(_NUMBER_CELL.fullmatch(line.text.strip()) for line in row)
+
+
+def _record_run(
+    rows: list[list[TextLine]],
+    start: int,
+    line_text,
+) -> list[str]:
+    """Single-span numeric rows, plus a same-width header on the line above."""
+    if start >= len(rows):
+        return []
+    text = line_text(rows[start])
+    cursor = start
+    header = ""
+    if not _is_record_line(text):
+        if start + 1 >= len(rows):
+            return []
+        nxt = line_text(rows[start + 1])
+        if not _is_record_line(nxt) or not _is_header_line(text, nxt):
+            return []
+        header = text
+        cursor = start + 1
+    chunk: list[str] = []
+    while cursor < len(rows):
+        piece = line_text(rows[cursor])
+        if not _is_record_line(piece):
+            break
+        chunk.append(piece)
+        cursor += 1
+    if len(chunk) < 2:
+        return []
+    if header:
+        chunk.insert(0, header)
+    return chunk
+
+
+def _is_record_line(text: str) -> bool:
+    raw = text.strip()
+    if not raw or raw.endswith("."):
+        return False
+    lowered = raw.lower()
+    if lowered.startswith(
+        ("figure ", "table ", "theorem ", "exercise ", "question ", "example ", "problem ", "definition ")
+    ):
+        return False
+    tokens = [tok for tok in raw.replace("|", " ").split() if tok]
+    if len(tokens) < 2 or len(tokens) > 6:
+        return False
+    return any(_NUMBER_CELL.fullmatch(tok.strip(".,")) for tok in tokens)
+
+
+def _is_header_line(text: str, sample: str) -> bool:
+    header = [tok for tok in text.replace("|", " ").split() if tok]
+    width = len([tok for tok in sample.replace("|", " ").split() if tok])
+    if len(header) != width or width < 2:
+        return False
+    if text.rstrip().endswith("."):
+        return False
+    return not any(_NUMBER_CELL.fullmatch(tok.strip(".,")) for tok in header)
 
 
 def _format_row(row: list[TextLine]) -> str:

@@ -71,6 +71,7 @@ FIG_80 = "token-figure-eighty"
 KILN_TAB = "token-kiln-table"
 TAB_10 = "token-table-ten"
 SUM = "token-sum-closed"
+LATER = "token-later-result"
 HALF = "token-half-step"
 TENTH = "token-tenth-theorem"
 CHAIN_OUTER = "token-chain-outer"
@@ -218,18 +219,54 @@ def build_case_01(directory: Path) -> str:
     )
 
 
+def _question_table(
+    writer: _Writer,
+    label: str,
+    sentence: str,
+    table: str,
+    rows: tuple[tuple[str, str], ...],
+) -> None:
+    """A question that names a table, then that table's cells."""
+    writer.line(label, size=12, gap=16)
+    writer.line(sentence, size=11, gap=14)
+    writer.line(table, size=12, gap=16)
+    writer.grid(rows)
+    writer.y += 8
+
+
 def build_case_02(directory: Path) -> str:
     """Verstraete Chapter N# items, one local H problem, and a nested book question."""
+    samples = {
+        1: (("Kind", "Count"), ("Sprig", "3"), ("Cone", "5")),
+        6: (("Kind", "Count"), ("Plank", "8"), ("Bark", "2")),
+        8: (("Kind", "Count"), ("Sap", "4"), ("Root", "6")),
+        18: (("Kind", "Count"), ("Knot", "7"), ("Ring", "1")),
+    }
     doc, writer = _book()
     writer.line("Chapter 6 Counting", size=16, gap=22)
     for number in (1, 6, 8, 10, 18):
-        writer.block(
+        if number == 10:
+            writer.block(
+                f"Question 6.{number}",
+                f"Count the cedar sample marked {CEDAR[number]}.",
+            )
+            continue
+        _question_table(
+            writer,
             f"Question 6.{number}",
-            f"Count the cedar sample marked {CEDAR[number]}.",
+            f"Count the cedar sample marked {CEDAR[number]}. The rows are in Table 6.{number}.",
+            f"Table 6.{number}",
+            samples[number],
         )
     writer.new_page()
     writer.line("Chapter 3 Paths", size=16, gap=22)
-    writer.block("Question 3.3", f"Walk the nested path marked {NESTED}.")
+    _question_table(
+        writer,
+        "Question 3.3",
+        f"Walk the nested path marked {NESTED}. The matching is Table 3.3.",
+        "Table 3.3",
+        (("Seat", "Partner"), ("Ada", "Bo"), ("Cy", "Dee")),
+    )
     _save(doc, directory / "textbook.pdf")
     _sheet(
         directory / "homework.pdf",
@@ -241,6 +278,9 @@ def build_case_02(directory: Path) -> str:
             "Problem H-12.",
             "Do Question 3.3(a,b) from the book.",
             f"Sketch the spare matching on {SCRAP}.",
+            "Seat | Partner",
+            "Ada | Bo",
+            "Cy | Dee",
         ],
     )
     return "case-02: Verstraete chapter questions; Chapter 6# 6.1 6.6(a,b) 6.8(a) 6.18, Problem H-12, Question 3.3"
@@ -251,7 +291,18 @@ def build_case_03(directory: Path) -> str:
     doc, writer = _book()
     writer.line("Chapter 4 Classifiers", size=16, gap=22)
     writer.line("Conceptual Exercises", size=14, gap=18)
-    writer.block("Conceptual Exercise 7", f"Locate the boundary marked {BAYES}.")
+    writer.line("Conceptual Exercise 7", size=12, gap=16)
+    writer.line(
+        f"Locate the boundary marked {BAYES}. The points are in Table 4.7 and the curve is Figure 4.7.",
+        size=11,
+        gap=14,
+    )
+    writer.line("Table 4.7", size=12, gap=16)
+    writer.grid((("x", "y"), ("12", "30"), ("18", "7")))
+    writer.line("Figure 4.7", size=12, gap=16)
+    writer.line(f"Boundary curve {BAYES}.", size=11, gap=14)
+    writer.sketch()
+    writer.y += 8
     writer.block("Conceptual Exercise 17", f"Decoy item marked {DECOY_17}.")
     writer.block("Exercise 4.7", f"Plain drill marked {PLAIN_47}.")
     _save(doc, directory / "textbook.pdf")
@@ -270,10 +321,28 @@ def build_case_04(directory: Path) -> str:
     doc, writer = _book()
     writer.line("Chapter 9 Labels", size=16, gap=22)
     writer.line("9.1 Shared Numbers", size=14, gap=18)
-    writer.block("Example 9.1.1", f"Worked mean marked {LEAF_ONE_EX}.")
-    writer.block("Question 9.1.1", f"Asked median marked {LEAF_ONE_Q}.")
+    _question_table(
+        writer,
+        "Example 9.1.1",
+        f"The worked mean uses the readings marked {LEAF_ONE_EX}. The readings are in Table 9.2.",
+        "Table 9.2",
+        (("Reading", "Value"), ("North", "15"), ("East", "27"), ("West", "19")),
+    )
+    _question_table(
+        writer,
+        "Question 9.1.1",
+        f"Find the median of the readings marked {LEAF_ONE_Q}. The readings are in Table 9.1.",
+        "Table 9.1",
+        (("Reading", "Value"), ("North", "64"), ("East", "70"), ("West", "58")),
+    )
     writer.block("Exercise 9.1.1", f"Plain drill marked {LEAF_ONE_DRILL}.")
-    writer.block("Exercise 9.1.10", f"Tenth drill marked {LEAF_TEN}.")
+    _question_table(
+        writer,
+        "Exercise 9.1.10",
+        f"Find the median of the tenth list marked {LEAF_TEN}. The readings are in Table 9.10.",
+        "Table 9.10",
+        (("Reading", "Value"), ("North", "81"), ("East", "44"), ("West", "63")),
+    )
     writer.block("Example 9.1.10", f"Tenth example marked {LEAF_TEN_EX}.")
     _save(doc, directory / "textbook.pdf")
     _sheet(
@@ -292,12 +361,22 @@ def build_case_05(directory: Path) -> str:
     writer.line("Chapter 4 Series", size=16, gap=22)
     writer.line("4.2 Partial Sums", size=14, gap=18)
     writer.block("Example 4.2.1", f"Worked sum marked {EXAMPLE_ODD}.")
+    odd_values = {1: ("13", "29"), 3: ("17", "31"), 5: ("19", "37"), 7: ("23", "41"), 9: ("43", "47")}
     for number in range(1, 10):
         if number % 2:
-            body = f"Odd item {number} marked {ODD[number]}."
+            left, right = odd_values[number]
+            _question_table(
+                writer,
+                f"Question 4.2.{number}",
+                f"Add the two readings marked {ODD[number]}. The readings are in Table 4.{20 + number}.",
+                f"Table 4.{20 + number}",
+                (("Label", "Value"), ("One", left), ("Two", right)),
+            )
         else:
-            body = f"Even item {number} marked {EVEN[number]}."
-        writer.block(f"Question 4.2.{number}", body)
+            writer.block(
+                f"Question 4.2.{number}",
+                f"Even item {number} marked {EVEN[number]}.",
+            )
     _save(doc, directory / "textbook.pdf")
     _sheet(
         directory / "homework.pdf",
@@ -313,8 +392,20 @@ def build_case_06(directory: Path) -> str:
     """Review exercise and section exercise with the same number."""
     doc, writer = _book()
     writer.line("Chapter 8 Review Sets", size=16, gap=22)
-    writer.block("Review Exercise 8.3.2", f"Harbor review marked {REVIEW}.")
-    writer.block("Section Exercise 8.3.2", f"Harbor section marked {SECTION}.")
+    _question_table(
+        writer,
+        "Review Exercise 8.3.2",
+        f"Count the open berths marked {REVIEW}. The berths are in Table 8.32.",
+        "Table 8.32",
+        (("Berth", "Boats"), ("North", "51"), ("South", "52")),
+    )
+    _question_table(
+        writer,
+        "Section Exercise 8.3.2",
+        f"Count the open berths marked {SECTION}. The berths are in Table 8.33.",
+        "Table 8.33",
+        (("Berth", "Boats"), ("East", "61"), ("West", "62")),
+    )
     writer.block("Exercise 8.3.2", f"Harbor plain drill marked {PLAIN_EX}.")
     writer.block("Review Exercise 8.3.20", f"Later review marked {REVIEW_20}.")
     _save(doc, directory / "textbook.pdf")
@@ -340,6 +431,7 @@ def build_case_07(directory: Path) -> str:
     writer.block("Theorem 5.2", f"Closed kiln identity marked {KILN_TH}.")
     writer.block("Theorem 5.20", f"Unused later identity marked {KILN_20}.")
     writer.block("Figure 3.8", f"Kiln scatter marked {KILN_FIG}.")
+    writer.grid((("Minute", "Reading"), ("2", "30"), ("4", "48"), ("6", "61")))
     writer.sketch()
     writer.block("Figure 3.80", f"Unused wide scatter marked {FIG_80}.")
     writer.block("Table 6.1", f"Kiln log marked {KILN_TAB}.")
@@ -357,11 +449,18 @@ def build_case_07(directory: Path) -> str:
 
 
 def build_case_08(directory: Path) -> str:
-    """Theorem 2.1 must not pull Theorem 2.1.1 or Theorem 2.10."""
+    """Theorem 2.1 must not pull Theorem 2.2, Theorem 2.1.1, or Theorem 2.10."""
     doc, writer = _book()
     writer.line("Chapter 2 Sums", size=16, gap=22)
     writer.block("Exercise 2.3.4", "Apply Theorem 2.1 and stop before the later results.")
-    writer.block("Theorem 2.1", f"Closed sum marked {SUM}.")
+    writer.block(
+        "Theorem 2.1",
+        f"A finite sum of tokens is {SUM} when every partial sum is again a token.",
+    )
+    writer.block(
+        "Theorem 2.2",
+        f"A later sum that adds one extra token is marked {LATER}.",
+    )
     writer.block("Theorem 2.1.1", f"Half step marked {HALF}.")
     writer.block("Theorem 2.10", f"Tenth statement marked {TENTH}.")
     _save(doc, directory / "textbook.pdf")

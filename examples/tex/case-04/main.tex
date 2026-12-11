@@ -1,13 +1,18 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{enumitem}
 \usepackage{graphicx}
 
-\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bhat}{\hat{\beta}}
+\newcommand{\mutilde}{\tilde{\mu}}
 \newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
 \renewcommand{\arraystretch}{1.1}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
 \title{Homework Bare labels\\ MATH 201}
 \author{Your Name}
@@ -19,22 +24,67 @@
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 9.1, Problem 1
 \section*{Problem 1 (9.1.1)}
-Question 9.1.1 Asked median marked token-leaf-one-question.
+Find the median of the readings marked token-leaf-one-question. The readings are in Table 9.1.
 
-\sol
+\begin{center}
+\tabtitle{Table 9.1}
+\begin{tabular}{cc}
+\toprule
+Reading & Value\\
+\midrule
+North & 64\\
+East & 70\\
+West & 58\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
 
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 9.1, Example 1
 \section*{Problem 2 (Example 9.1.1)}
-Example 9.1.1 Worked mean marked token-leaf-one-example.
+The worked mean uses the readings marked token-leaf-one-example. The readings are in Table 9.2.
 
-\sol
+\begin{center}
+\tabtitle{Table 9.2}
+\begin{tabular}{cc}
+\toprule
+Reading & Value\\
+\midrule
+North & 15\\
+East & 27\\
+West & 19\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
 
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 9.1, Problem 10
 \section*{Problem 3 (9.1.10)}
-Exercise 9.1.10 Tenth drill marked token-leaf-ten-only.
+Find the median of the tenth list marked token-leaf-ten-only. The readings are in Table 9.10.
 
-\sol
+\begin{center}
+\tabtitle{Table 9.10}
+\begin{tabular}{cc}
+\toprule
+Reading & Value\\
+\midrule
+North & 81\\
+East & 44\\
+West & 63\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
 
 \end{document}

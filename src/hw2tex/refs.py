@@ -13,6 +13,7 @@ from hw2tex.config import BookConfig
 from hw2tex.models import ParseResult, ProblemRef
 
 _RELEVANT = re.compile(r"^\s*relevant\s+sections\b", re.I)
+_SHEET_NOTE = re.compile(r"^(?:lecture\s+notes?|notes|hints?)\b", re.I)
 _H_RANGE = re.compile(r"\bProblems?\s+H-(\d+)\s+through\s+H-(\d+)\b", re.I)
 _H_ONE = re.compile(r"\bProblem\s+(H-\d+)\b\s*[:.]?\s*(.*)$", re.I)
 _LOCAL_PROBLEM = re.compile(r"^Problem\s+(\d+)\s*[:.]\s*(.*)$", re.I)
@@ -93,8 +94,10 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
     course: str | None = None
     title: str | None = None
     due: str | None = None
+    notes: list[str] = []
     chapter_ctx: int | None = None
     active_local: str | None = None
+    active_note = False
 
     for raw_line in text.splitlines():
         line = " ".join(raw_line.split())
@@ -110,10 +113,17 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
             elif kind == "due":
                 due = value
             active_local = None
+            active_note = False
             continue
-        if _RELEVANT.match(line):
+        if _RELEVANT.match(line) or _SHEET_NOTE.match(line):
+            notes.append(line)
+            active_note = True
             active_local = None
             continue
+        if active_note and not _is_toplevel(line):
+            notes[-1] = f"{notes[-1]}\n{line}"
+            continue
+        active_note = False
         if _PARTS_CLAUSE.fullmatch(line):
             _apply_parts(refs, _letters(_PARTS_CLAUSE.fullmatch(line).group(1)))  # type: ignore[union-attr]
             continue
@@ -130,6 +140,8 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
                 unresolved.append(line)
             continue
 
+        if _CHAPTER_HASH.search(line):
+            notes.append(line)
         stripped, extra_parts = _strip_parts(line)
         found, chapter_ctx, local_id, inline = _scan(stripped, chapter_ctx)
         if inline:
@@ -154,7 +166,7 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
         if _ATTEMPT.search(line):
             unresolved.append(line)
             active_local = None
-    return ParseResult(refs, unresolved, local_bodies, course, title, due)
+    return ParseResult(refs, unresolved, local_bodies, course, title, due, tuple(notes))
 
 
 def _is_toplevel(line: str) -> bool:

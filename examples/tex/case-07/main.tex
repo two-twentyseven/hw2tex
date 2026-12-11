@@ -1,13 +1,18 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{enumitem}
 \usepackage{graphicx}
 
-\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bhat}{\hat{\beta}}
+\newcommand{\mutilde}{\tilde{\mu}}
 \newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
 \renewcommand{\arraystretch}{1.1}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
 \title{Homework Kiln sources\\ CHEM 201}
 \author{Your Name}
@@ -19,22 +24,37 @@
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 1.4, Problem 2
 \section*{Problem 1 (1.4.2)}
-Exercise 1.4.2 Use Theorem 5.2, Figure 3.8, and Table 6.1 to estimate the kiln temperature.
+Use Theorem 5.2, Figure 3.8, and Table 6.1 to estimate the kiln temperature.
 
 \begin{center}
-{\small Figure 3.8 Kiln scatter marked token-kiln-figure.}
+\tabtitle{Figure 3.8 Kiln scatter marked token-kiln-figure.}
+\begin{tabular}{cc}
+\toprule
+Minute & Reading\\
+\midrule
+2 & 30\\
+4 & 48\\
+6 & 61\\
+\bottomrule
+\end{tabular}
 \end{center}
 
-\noindent\textit{Theorem 5.2.} Theorem 5.2 Closed kiln identity marked token-kiln-theorem.
+\noindent\textit{Theorem 5.2.} Closed kiln identity marked token-kiln-theorem.
 
 \begin{center}
-\tabtitle{Table 6.1}
-Kiln log marked token-kiln-table.
-Ore Heat
-Loam 10
-Slag 14
+\tabtitle{Table 6.1. Kiln log marked token-kiln-table.}
+\begin{tabular}{cc}
+\toprule
+Ore & Heat\\
+\midrule
+Loam & 10\\
+Slag & 14\\
+\bottomrule
+\end{tabular}
 \end{center}
 
-\sol
+\begin{solution}
+
+\end{solution}
 
 \end{document}

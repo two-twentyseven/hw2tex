@@ -1,13 +1,18 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{enumitem}
 \usepackage{graphicx}
 
-\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bhat}{\hat{\beta}}
+\newcommand{\mutilde}{\tilde{\mu}}
 \newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
 \renewcommand{\arraystretch}{1.1}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
 \title{Homework Review sets\\ MATH 320}
 \author{Your Name}
@@ -19,15 +24,43 @@
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 8.3, Review exercise 2
 \section*{Problem 1 (Review exercise 8.3.2)}
-Review Exercise 8.3.2 Harbor review marked token-review-harbor.
+Count the open berths marked token-review-harbor. The berths are in Table 8.32.
 
-\sol
+\begin{center}
+\tabtitle{Table 8.32}
+\begin{tabular}{cc}
+\toprule
+Berth & Boats\\
+\midrule
+North & 51\\
+South & 52\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
 
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 8.3, Section exercise 2
 \section*{Problem 2 (Section exercise 8.3.2)}
-Section Exercise 8.3.2 Harbor section marked token-section-harbor.
+Count the open berths marked token-section-harbor. The berths are in Table 8.33.
 
-\sol
+\begin{center}
+\tabtitle{Table 8.33}
+\begin{tabular}{cc}
+\toprule
+Berth & Boats\\
+\midrule
+East & 61\\
+West & 62\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{solution}
+
+\end{solution}
 
 \end{document}

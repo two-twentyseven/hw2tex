@@ -1,13 +1,15 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{enumitem}
 \usepackage{graphicx}
 
-\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
-\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
-\renewcommand{\arraystretch}{1.1}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bhat}{\hat{\beta}}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
 \title{Homework Citation chain\\ MATH 350}
 \author{Your Name}
@@ -21,14 +23,17 @@
 \section*{Problem 1 (6.2.8)}
 Exercise 6.2.8
 
-(a) See Exercise 6.2.7 before sorting the pair.
-
-(b) State the class in one sentence. token-chain-outer
+\begin{enumerate}
+\item[(a)] See Exercise 6.2.7 before sorting the pair.
+\item[(b)] State the class in one sentence. token-chain-outer
+\end{enumerate}
 
 \noindent\textit{Exercise 6.2.7.} Exercise 6.2.7 Apply Definition 6.5 and also see Exercise 6.2.8. token-chain-inner
 
 \noindent\textit{Definition 6.5.} Definition 6.5 A relation is reflexive when every element relates to itself. token-reflex-self
 
-\sol
+\begin{solution}
+
+\end{solution}
 
 \end{document}

@@ -33,11 +33,18 @@ TEX_HAS = {
         "token-cedar-eighteen",
         "token-nested-path",
         "scrap paper beside the matching",
+        "Sprig",
+        "Plank",
+        "Sap",
+        "Knot",
+        "Ada",
+        "Bo",
+        r"\begin{tabular}",
     ],
-    "case-03": ["token-bayes-margin"],
-    "case-04": ["token-leaf-one-question", "token-leaf-one-example", "token-leaf-ten-only"],
-    "case-05": [f"token-odd-4-2-{n}" for n in (1, 3, 5, 7, 9)],
-    "case-06": ["token-review-harbor", "token-section-harbor"],
+    "case-03": ["token-bayes-margin", "12", "30", "18", "Boundary curve", r"\begin{tabular}"],
+    "case-04": ["token-leaf-one-question", "token-leaf-one-example", "token-leaf-ten-only", "64", "27", "81", r"\begin{tabular}"],
+    "case-05": [f"token-odd-4-2-{n}" for n in (1, 3, 5, 7, 9)] + ["13", "17", "19", "23", "43", r"\begin{tabular}"],
+    "case-06": ["token-review-harbor", "token-section-harbor", "51", "61", r"\begin{tabular}"],
     "case-07": ["token-kiln-theorem", "token-kiln-figure", "token-kiln-table", "estimate the kiln temperature"],
     "case-08": ["token-sum-closed"],
     "case-09": ["token-chain-outer", "token-chain-inner", "token-reflex-self"],
@@ -115,6 +122,11 @@ def test_case_main_tex(built: dict[str, Path], case_id: str) -> None:
     for token in BOOK_HAS[case_id]:
         assert token in book
     assert "token-scan-bait" not in tex
+    assert "Incomplete" not in tex
+    if case_id == "case-02":
+        assert any(line.strip() == r"\sol" for line in tex.splitlines())
+    else:
+        assert r"\begin{solution}" in tex
 
 
 def test_case_04_does_not_mix_labels(built: dict[str, Path]) -> None:
@@ -127,9 +139,15 @@ def test_case_04_does_not_mix_labels(built: dict[str, Path]) -> None:
     assert "token-leaf-one-example" not in bare
     assert "token-leaf-ten-only" not in bare
     assert "token-leaf-one-exercise" not in bare
+    assert "64" in bare and "70" in bare and "58" in bare
+    assert "27" not in bare and "81" not in bare
     assert "token-leaf-one-question" not in example
+    assert "15" in example and "27" in example and "19" in example
+    assert "64" not in example
     assert "token-leaf-ten-example" not in tenth
     assert "token-leaf-one-question" not in tenth
+    assert "81" in tenth and "44" in tenth and "63" in tenth
+    assert "64" not in tenth
 
 
 def test_case_09_chain_stops(built: dict[str, Path]) -> None:

@@ -15,7 +15,7 @@ import pymupdf as fitz
 from hw2tex.config import BookConfig, load_config
 from hw2tex.extract import NoTextLayerError, crop_region, read_pdf
 from hw2tex.index import index_textbook
-from hw2tex.latex import render_latex
+from hw2tex.sheet import render_sheet
 from hw2tex.models import Attachment, ResolvedProblem, TextbookIndex
 from hw2tex.refs import parse_refs
 from hw2tex.resolve import resolve_refs
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.images:
             _crop_all(index, resolved, args.out / "figures")
-        tex = render_latex(resolved, parsed=parsed)
+        tex = render_sheet(resolved, parsed=parsed, config=config)
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "main.tex").write_text(tex, encoding="utf-8")
         if args.zip:

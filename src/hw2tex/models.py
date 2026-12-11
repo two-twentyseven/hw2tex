@@ -38,6 +38,7 @@ class ParseResult:
     course: str | None = None
     title: str | None = None
     due: str | None = None
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,7 @@ class Attachment:
     numbers: tuple[str, ...] = ()
     name: str | None = None
     image_path: str | None = None
+    missing: bool = False
 
 
 @dataclass
