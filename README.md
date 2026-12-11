@@ -1,6 +1,6 @@
 # hw2tex
 
-hw2tex reads a homework sheet and a textbook PDF, finds the cited problems in the book, and writes an Overleaf-ready LaTeX file. Each problem is copied out with its attached theorems, figures, and tables, plus a blank solution block. The tool uses PyMuPDF on the text layer only. It does not run OCR or a model.
+hw2tex reads a homework sheet and a textbook PDF, finds the cited problems in the book, and writes an Overleaf-ready LaTeX file. Each problem is copied out with its attached theorems, figures, and tables, plus a blank solution block. The tool uses PyMuPDF on the text layer only, and it does not run OCR or a model.
 
 ## Usage
 
