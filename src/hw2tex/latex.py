@@ -66,48 +66,46 @@ _BLOCK_TITLES = {
     "example": "Referenced example",
     "tryit": "Referenced try it",
 }
+_SPECIALS = {
+    "\\": r"\textbackslash{}",
+    "&": r"\&",
+    "%": r"\%",
+    "$": r"\$",
+    "#": r"\#",
+    "_": r"\_",
+    "{": r"\{",
+    "}": r"\}",
+    "~": r"\textasciitilde{}",
+    "^": r"\textasciicircum{}",
+}
+# Closing $ must not be an escaped \$. [^$] alone treats that dollar as math.
+_MERGED_MATH = re.compile(
+    r"(?<!\\)\$((?:\\.|[^$\\])+)\$\s+(?<!\\)\$((?:\\.|[^$\\])+)\$"
+)
 
 
 def escape_latex(text: str) -> str:
-    """Map common Unicode math to LaTeX, then escape special characters."""
-    protected: list[str] = []
-
-    def protect(command: str) -> str:
-        protected.append(command)
-        return f"\x00{len(protected) - 1}\x00"
-
-    pieces: list[str] = []
+    """Map common Unicode math to LaTeX and escape special characters."""
+    parts: list[str] = []
     for char in text:
         mapped = _UNICODE.get(char)
-        pieces.append(protect(mapped) if mapped is not None else char)
-    raw = "".join(pieces)
-    raw = raw.replace("\\", protect(r"\textbackslash{}"))
-    mapping = {
-        "&": r"\&",
-        "%": r"\%",
-        "$": r"\$",
-        "#": r"\#",
-        "_": r"\_",
-        "{": r"\{",
-        "}": r"\}",
-        "~": r"\textasciitilde{}",
-        "^": r"\textasciicircum{}",
-    }
-    raw = "".join(mapping.get(char, char) for char in raw)
+        if mapped is not None:
+            parts.append(mapped)
+        else:
+            parts.append(_SPECIALS.get(char, char))
+    return _merge_math("".join(parts))
 
-    def restore(match: re.Match[str]) -> str:
-        return protected[int(match.group(1))]
 
-    return _merge_math(re.sub(r"\x00(\d+)\x00", restore, raw))
+def _join_math(match: re.Match[str]) -> str:
+    return f"${match.group(1)} {match.group(2)}$"
 
 
 def _merge_math(text: str) -> str:
     """Join neighboring math atoms so `$\\pi$ $\\leq$` reads as `$\\pi \\leq$`."""
-    pattern = re.compile(r"(?<!\\)\$([^$]+)\$\s+(?<!\\)\$([^$]+)\$")
     previous = None
     while previous != text:
         previous = text
-        text = pattern.sub(r"$\1 \2$", text)
+        text = _MERGED_MATH.sub(_join_math, text)
     return text
 
 
@@ -121,7 +119,7 @@ def render_latex(
     course = parsed.course if parsed and parsed.course else "Course"
     heading = title or (parsed.title if parsed and parsed.title else "Homework")
     due = parsed.due if parsed and parsed.due else "Due date"
-    blocks = [
+    lines = [
         r"\documentclass{article}",
         r"\usepackage{amsmath}",
         r"\usepackage{amssymb}",
@@ -161,29 +159,27 @@ def render_latex(
         "",
     ]
     for item in items:
-        blocks.append(_render_item(item))
-        blocks.append("")
+        _append_problem(item, lines)
+        lines.append("")
     if parsed is not None:
         for raw in parsed.unresolved:
-            blocks.append(r"\section*{Unresolved reference}")
-            blocks.append(f"% UNRESOLVED: {escape_latex(raw)}")
-            blocks.append(r"\textbf{[Problem not found]}")
-            blocks.append("")
-            blocks.append(r"\begin{solution}")
-            blocks.append("  % Write your solution here.")
-            blocks.append(r"\end{solution}")
-            blocks.append(r"\bigskip")
-            blocks.append("")
-    blocks.append(r"\end{document}")
-    blocks.append("")
-    return "\n".join(blocks)
+            lines.append(r"\section*{Unresolved reference}")
+            lines.append(f"% UNRESOLVED: {escape_latex(raw)}")
+            lines.append(r"\textbf{[Problem not found]}")
+            lines.append("")
+            lines.append(r"\begin{solution}")
+            lines.append("  % Write your solution here.")
+            lines.append(r"\end{solution}")
+            lines.append(r"\bigskip")
+            lines.append("")
+    lines.append(r"\end{document}")
+    lines.append("")
+    return "\n".join(lines)
 
 
-def _render_item(item: ResolvedProblem) -> str:
-    lines = [
-        f"% SOURCE: {_source(item)}",
-        rf"\section*{{{escape_latex(_heading(item))}}}",
-    ]
+def _append_problem(item: ResolvedProblem, lines: list[str]) -> None:
+    lines.append(f"% SOURCE: {_source(item)}")
+    lines.append(rf"\section*{{{escape_latex(_heading(item))}}}")
     if item.status == "unresolved":
         lines.append(f"% UNRESOLVED: {escape_latex(item.ref.raw)}")
         if item.near:
@@ -200,7 +196,7 @@ def _render_item(item: ResolvedProblem) -> str:
         if _needs_todo(item, body):
             lines.append("% TODO: check against figure")
         if body.strip():
-            lines.append(_render_body(body))
+            lines.extend(_render_body(body))
         figures = [attachment for attachment in item.attachments if _is_figure(attachment)]
         figure_ids = {id(attachment) for attachment in figures}
         others = [attachment for attachment in item.attachments if id(attachment) not in figure_ids]
@@ -208,39 +204,43 @@ def _render_item(item: ResolvedProblem) -> str:
             lines.extend(_render_figure(attachment))
         for attachment in others:
             lines.extend(_render_block(attachment))
-    lines.extend(
-        [
-            "",
-            r"\begin{solution}",
-            "  % Write your solution here.",
-            r"\end{solution}",
-            r"\bigskip",
-        ]
-    )
-    return "\n".join(lines)
+    lines.append("")
+    lines.append(r"\begin{solution}")
+    lines.append("  % Write your solution here.")
+    lines.append(r"\end{solution}")
+    lines.append(r"\bigskip")
 
 
 def _needs_todo(item: ResolvedProblem, body: str) -> bool:
     if item.low_confidence:
         return True
-    blob = "\n".join([body, *(attachment.text or "" for attachment in item.attachments)])
-    return "\ufffd" in blob or "???" in blob
+    if "\ufffd" in body or "???" in body:
+        return True
+    return any(
+        "\ufffd" in (attachment.text or "") or "???" in (attachment.text or "")
+        for attachment in item.attachments
+    )
 
 
-def _render_body(text: str) -> str:
+def _render_body(text: str) -> list[str]:
     split = _split_subparts(text)
     if split is None:
-        return _prose(text, wrap=True)
+        return _prose_lines(text, wrap=True)
     intro, parts = split
-    chunks: list[str] = []
-    if intro.strip():
-        chunks.append(_prose(intro, wrap=True))
     rows = [r"\begin{enumerate}[label={(\alph*)}, leftmargin=2.25em, itemsep=0.4em, topsep=0.4em]"]
     for letter, part in parts:
-        rows.append(r"\item[(" + letter + ")] " + _prose(part, wrap=True))
+        rows.extend(_prefix_first(r"\item[(" + letter + ")] ", _prose_lines(part, wrap=True)))
     rows.append(r"\end{enumerate}")
-    chunks.append("\n".join(rows))
-    return "\n\n".join(chunks)
+    if not intro.strip():
+        return rows
+    return [*_prose_lines(intro, wrap=True), "", *rows]
+
+
+def _prefix_first(prefix: str, prose: list[str]) -> list[str]:
+    if not prose:
+        return [prefix]
+    head, *tail = prose
+    return [prefix + head, *tail]
 
 
 def _split_subparts(text: str) -> tuple[str, list[tuple[str, str]]] | None:
@@ -292,16 +292,19 @@ def _split_part_lines(text: str) -> tuple[str, list[tuple[str, str]]] | None:
     return "\n".join(intro).strip(), items
 
 
-def _prose(text: str, wrap: bool) -> str:
+def _prose_lines(text: str, wrap: bool) -> list[str]:
     escaped = escape_latex(text.strip("\n"))
     if not wrap:
-        return escaped
-    return "\n".join(_wrap_line(line) for line in escaped.split("\n"))
+        return escaped.split("\n")
+    lines: list[str] = []
+    for line in escaped.split("\n"):
+        lines.extend(_wrap_lines(line))
+    return lines
 
 
-def _wrap_line(text: str, width: int = 100) -> str:
+def _wrap_lines(text: str, width: int = 100) -> list[str]:
     if len(text) <= width:
-        return text
+        return [text]
     words = text.split(" ")
     lines: list[str] = []
     current = ""
@@ -313,7 +316,7 @@ def _wrap_line(text: str, width: int = 100) -> str:
             current = word
     if current:
         lines.append(current)
-    return "\n".join(lines)
+    return lines
 
 
 def _is_figure(attachment: Attachment) -> bool:
@@ -335,7 +338,7 @@ def _render_figure(attachment: Attachment) -> list[str]:
     caption = _figure_caption(attachment, text)
     lines.append(r"\noindent{\small " + escape_latex(caption) + "}")
     if text and text not in caption:
-        lines.append(escape_latex(attachment.text or ""))
+        lines.extend(escape_latex(attachment.text or "").split("\n"))
     return lines
 
 
@@ -381,7 +384,7 @@ def _render_block(attachment: Attachment) -> list[str]:
     if image:
         lines.append(rf"\noindent\includegraphics[width=\linewidth]{{{image}}}\par")
     if text.strip():
-        lines.append(_prose(text, wrap=True))
+        lines.extend(_prose_lines(text, wrap=True))
     lines.append(r"\end{quote}")
     return lines
 
