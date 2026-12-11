@@ -1,0 +1,3 @@
+option: cli
+repo: https://github.com/two-twentyseven/hw2tex
+page: https://two-twentyseven.github.io/hw2tex/
