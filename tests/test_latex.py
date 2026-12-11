@@ -191,7 +191,7 @@ def _layout_document() -> str:
 
 
 def test_verstraete_cover_matches_golden_layout() -> None:
-    """A 154 cover lists chapter questions, keeps the local problem, and records real notes."""
+    """A 154 cover lists chapter questions, prints each question, and records real notes."""
     first = _verstraete_document()
     second = _verstraete_document()
     assert first == second
@@ -209,15 +209,19 @@ def test_verstraete_cover_matches_golden_layout() -> None:
     assert r"\begin{enumerate}[label=(\alph*), leftmargin=*]" in first
     assert r"\item[(a--d)] Do Question 3.3(a,b,c,d) from the book." in first
     assert "local sheet sentence" in first
-    assert "listed-question-body" not in first
+    assert first.count("listed-question-body") == 3
+    assert r"\noindent\textbf{Question 3.1.}" in first
+    assert r"\noindent\textbf{Question 3.4.}" in first
+    assert r"\noindent\textbf{Question 3.8.}" in first
     assert r"\noindent\textbf{Question 3.3.}" in first
     assert "pulled-question-body" in first
-    cover, question = first.split(r"\textbf{Problem H-401.}", 1)[1].split(
-        r"\noindent\textbf{Question 3.3.}", 1
+    local, questions = first.split(r"\textbf{Problem H-401.}", 1)[1].split(
+        r"\noindent\textbf{Question", 1
     )
-    assert r"\sol" not in cover
-    assert r"\begin{solution}" not in cover
-    assert r"\sol" in question
+    assert r"\sol" not in local
+    assert r"\begin{solution}" not in local
+    assert r"\sol" in questions
+    assert "listed-question-body" in questions
     assert r"$^*\textbf{Notes:}" in first
     assert r"\begin{description}[leftmargin=1.5em, style=nextline]" in first
     assert r"\item[3.4:]" in first

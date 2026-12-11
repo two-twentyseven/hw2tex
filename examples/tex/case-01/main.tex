@@ -1,13 +1,15 @@
 \documentclass[11pt]{article}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,amsthm}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{enumitem}
 \usepackage{graphicx}
 
-\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }
-\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}
-\renewcommand{\arraystretch}{1.1}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\bhat}{\hat{\beta}}
+\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
 \title{Homework Larsen sheet\\ STAT 410}
 \author{Your Name}
@@ -16,20 +18,23 @@
 \begin{document}
 \maketitle
 
+\noindent Relevant sections in textbook by Larsen and Marx: 6.2, 6.3, 6.4.
+
 %--------------------------------------------------
 % SOURCE: Textbook p. 1, Section 10.2, Problem 7
 % Parts requested: (a), (b)
-\section*{Problem 1 (10.2.7 (a, b))}
+\section*{Problem 1 (10.2.7, p.\ 1, parts (a) and (b))}
 Question 10.2.7 A grower claims the typical apple on the north row is heavier than 400 grams. Use
 the orchard weights from the north row recorded in Table 10.2.
 
-(a) Find the median of those weights.
-
-(b) Find the range of those same weights.
+\begin{enumerate}
+\item[(a)] Find the median of those weights.
+\item[(b)] Find the range of those same weights.
+\end{enumerate}
 
 \begin{center}
-\tabtitle{Table 10.2}
 \begin{tabular}{cc}
+\multicolumn{2}{c}{\textbf{Table 10.2}}\\
 \toprule
 Tree & Grams\\
 \midrule
@@ -42,6 +47,8 @@ Elm & 429\\
 \end{tabular}
 \end{center}
 
-\sol
+\begin{solution}
+
+\end{solution}
 
 \end{document}

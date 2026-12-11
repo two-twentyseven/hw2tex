@@ -246,7 +246,7 @@ def _render_verstraete(
             r"\setlength{\parskip}{0.5em}",
         ]
     )
-    if pulled:
+    if pulled or listed:
         lines.extend(["", r"\newcommand{\sol}{\par\medskip\noindent\textbf{Solution.} }"])
     lines.extend(["", r"\begin{document}", ""])
     lines.append(r"\begin{center}")
@@ -267,6 +267,10 @@ def _render_verstraete(
         lines.append("")
     for item in locals_:
         _append_cover_local(item, lines)
+        lines.append("")
+    # The cover names chapter questions. Each resolved one is still printed.
+    for item in listed:
+        _append_pulled(item, lines)
         lines.append("")
     for item in pulled:
         _append_pulled(item, lines)

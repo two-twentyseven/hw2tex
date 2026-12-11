@@ -48,7 +48,6 @@ TEX_LACKS = {
         "different mint on the example coin",
         "fence posts along the service road",
         "token-larsen-seventeen",
-        "Relevant sections",
         "Problem not found",
         "page 555-556",
     ],
