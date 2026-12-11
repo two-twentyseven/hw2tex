@@ -30,7 +30,7 @@ def test_pipeline_writes_byte_identical_tex(fixtures, tmp_path: Path) -> None:
         elapsed = time.perf_counter() - started
         first = (out / "main.tex").read_bytes()
         assert first
-        assert br"\documentclass{article}" in first
+        assert br"\documentclass[11pt]{article}" in first
         split = len(opens)
         assert main(args) == 0
         second = (out / "main.tex").read_bytes()
