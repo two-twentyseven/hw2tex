@@ -1,9 +1,9 @@
 """PDF reader.
 
-Opens a PDF with PyMuPDF, reads the text layer (page numbers and bounding
-boxes), applies a printed-page offset, and crops figure or table regions.
-Scanned pages with no text layer raise NoTextLayerError. This module does
-not OCR.
+One pipeline: open the PDF with PyMuPDF, emit text lines with 1-based PDF
+page numbers and bounding boxes, then set the printed page to
+``pdf page - offset``. Cropping a region to a PNG is a separate call.
+A file with no text layer raises NoTextLayerError. This module does not OCR.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import pymupdf as fitz
 from hw2tex.models import BBox, Graphic, PdfDocument, PdfPage, TextLine
 
 _GAP = 4.0
+_SPACE_GAP = 0.25
 
 
 class NoTextLayerError(RuntimeError):
@@ -32,42 +33,28 @@ def printed_page_number(pdf_page: int, page_offset: int) -> int:
 
 
 def read_pdf(path: str | Path, page_offset: int = 0) -> PdfDocument:
-    """Read the text layer and graphic boxes from ``path``.
+    """Read the text layer of ``path``.
 
-    Pages are 1-based. Each line keeps its bounding box and printed page.
+    Each line keeps the 1-based PDF page, its bounding box, and the printed
+    page (PDF page minus ``page_offset``). Graphic boxes are recorded beside
+    the lines so a later step can attach a figure. Cropping is ``crop_region``.
     A file whose pages contain no text raises NoTextLayerError.
     """
     pdf_path = Path(path)
     document = fitz.open(pdf_path)
     try:
-        pages: list[PdfPage] = []
-        found_text = False
-        for index, page in enumerate(document):
-            pdf_page = index + 1
-            printed = printed_page_number(pdf_page, page_offset)
-            lines = _lines(page, pdf_page, printed)
-            if any(line.text for line in lines):
-                found_text = True
-            graphics = _graphics(page, pdf_page)
-            pages.append(
-                PdfPage(
-                    number=pdf_page,
-                    printed_page=printed,
-                    width=float(page.rect.width),
-                    height=float(page.rect.height),
-                    lines=tuple(lines),
-                    graphics=tuple(graphics),
-                )
-            )
+        pages = tuple(
+            _read_page(page, pdf_page, page_offset)
+            for pdf_page, page in enumerate(document, start=1)
+        )
     finally:
         document.close()
-
-    if not found_text:
+    if not any(page.lines for page in pages):
         raise NoTextLayerError(
             f"{pdf_path} has no text layer (scanned PDF). "
             "Refusing to continue without a text layer."
         )
-    return PdfDocument(path=pdf_path, page_offset=page_offset, pages=tuple(pages))
+    return PdfDocument(path=pdf_path, page_offset=page_offset, pages=pages)
 
 
 def crop_region(
@@ -77,7 +64,12 @@ def crop_region(
     dest: str | Path,
     padding: float = 3.0,
 ) -> Path:
-    """Crop ``bbox`` on a 1-based PDF page and write a PNG."""
+    """Crop ``bbox`` on a 1-based PDF page and write a PNG.
+
+    This does not read the text layer and does not OCR.
+    """
+    if page < 1:
+        raise ValueError(f"PDF pages are 1-based, got {page}")
     dest_path = Path(dest)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     document = fitz.open(pdf)
@@ -98,27 +90,70 @@ def crop_region(
     return dest_path
 
 
-def _lines(page: fitz.Page, pdf_page: int, printed: int) -> list[TextLine]:
-    lines: list[TextLine] = []
+def _read_page(page: fitz.Page, pdf_page: int, page_offset: int) -> PdfPage:
+    """Emit this page's lines, then stamp the printed page number."""
     data = page.get_text("dict")
+    printed = printed_page_number(pdf_page, page_offset)
+    lines = tuple(
+        TextLine(page=pdf_page, printed_page=printed, bbox=bbox, text=text)
+        for bbox, text in _text_lines(data)
+    )
+    graphics = tuple(_graphics(page, data, pdf_page))
+    return PdfPage(
+        number=pdf_page,
+        printed_page=printed,
+        width=float(page.rect.width),
+        height=float(page.rect.height),
+        lines=lines,
+        graphics=graphics,
+    )
+
+
+def _text_lines(data: dict) -> list[tuple[BBox, str]]:
+    """Text-layer lines as ``(bbox, text)``. The PDF page is applied by the caller."""
+    lines: list[tuple[BBox, str]] = []
     for block in data.get("blocks", []):
         if block.get("type") != 0:
             continue
         for line in block.get("lines", []):
-            text = "".join(span.get("text", "") for span in line.get("spans", []))
-            text = " ".join(text.split())
+            text = _join_spans(line.get("spans", []))
             if not text:
                 continue
             raw_box = line.get("bbox", block.get("bbox"))
-            bbox = _box(raw_box)
-            lines.append(TextLine(pdf_page, printed, bbox, text))
-    lines.sort(key=lambda item: (item.bbox[1], item.bbox[0]))
+            lines.append((_box(raw_box), text))
+    lines.sort(key=lambda item: (item[0][1], item[0][0]))
     return lines
 
 
-def _graphics(page: fitz.Page, pdf_page: int) -> list[Graphic]:
+def _join_spans(spans: list) -> str:
+    """Join spans on one visual line, inserting a space where the PDF left a gap."""
+    ordered = sorted(
+        (span for span in spans if span.get("text")),
+        key=lambda span: (
+            float(span.get("bbox", (0.0, 0.0))[0]),
+            float(span.get("bbox", (0.0, 0.0, 0.0, 0.0))[1]),
+        ),
+    )
+    parts: list[str] = []
+    previous_x1: float | None = None
+    for span in ordered:
+        piece = str(span["text"])
+        raw_box = span.get("bbox")
+        if previous_x1 is not None and raw_box is not None and parts:
+            gap = float(raw_box[0]) - previous_x1
+            size = float(span.get("size") or 11.0)
+            needs_space = gap > max(1.5, _SPACE_GAP * size)
+            if needs_space and not parts[-1].endswith(" ") and not piece.startswith(" "):
+                parts.append(" ")
+        parts.append(piece)
+        if raw_box is not None:
+            previous_x1 = float(raw_box[2])
+    return " ".join("".join(parts).split())
+
+
+def _graphics(page: fitz.Page, data: dict, pdf_page: int) -> list[Graphic]:
     graphics: list[Graphic] = []
-    for bbox in _image_boxes(page):
+    for bbox in _image_boxes(page, data):
         graphics.append(Graphic("image", pdf_page, bbox))
     for kind, bbox in _drawing_boxes(page):
         graphics.append(Graphic(kind, pdf_page, bbox))
@@ -126,7 +161,7 @@ def _graphics(page: fitz.Page, pdf_page: int) -> list[Graphic]:
     return graphics
 
 
-def _image_boxes(page: fitz.Page) -> list[BBox]:
+def _image_boxes(page: fitz.Page, data: dict) -> list[BBox]:
     boxes: list[BBox] = []
     info_fn = getattr(page, "get_image_info", None)
     if info_fn is not None:
@@ -134,7 +169,6 @@ def _image_boxes(page: fitz.Page) -> list[BBox]:
             bbox = info.get("bbox")
             if bbox:
                 boxes.append(_box(bbox))
-    data = page.get_text("dict")
     for block in data.get("blocks", []):
         if block.get("type") == 1 and block.get("bbox"):
             boxes.append(_box(block["bbox"]))
