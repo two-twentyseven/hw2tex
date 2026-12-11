@@ -153,7 +153,7 @@ def _join_spans(spans: list) -> str:
 
 def _graphics(page: fitz.Page, data: dict, pdf_page: int) -> list[Graphic]:
     graphics: list[Graphic] = []
-    for bbox in _image_boxes(page, data):
+    for bbox in _image_boxes(data):
         graphics.append(Graphic("image", pdf_page, bbox))
     for kind, bbox in _drawing_boxes(page):
         graphics.append(Graphic(kind, pdf_page, bbox))
@@ -161,17 +161,16 @@ def _graphics(page: fitz.Page, data: dict, pdf_page: int) -> list[Graphic]:
     return graphics
 
 
-def _image_boxes(page: fitz.Page, data: dict) -> list[BBox]:
-    boxes: list[BBox] = []
-    info_fn = getattr(page, "get_image_info", None)
-    if info_fn is not None:
-        for info in info_fn():
-            bbox = info.get("bbox")
-            if bbox:
-                boxes.append(_box(bbox))
-    for block in data.get("blocks", []):
-        if block.get("type") == 1 and block.get("bbox"):
-            boxes.append(_box(block["bbox"]))
+def _image_boxes(data: dict) -> list[BBox]:
+    """Image boxes already present on the page's single ``get_text('dict')`` pass.
+
+    ``Page.get_image_info`` builds a second text page, so it is not called.
+    """
+    boxes = [
+        _box(block["bbox"])
+        for block in data.get("blocks", [])
+        if block.get("type") == 1 and block.get("bbox")
+    ]
     return _unique_boxes(boxes)
 
 
