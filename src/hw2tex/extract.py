@@ -116,13 +116,48 @@ def _text_lines(data: dict) -> list[tuple[BBox, str]]:
         if block.get("type") != 0:
             continue
         for line in block.get("lines", []):
-            text = _join_spans(line.get("spans", []))
-            if not text:
-                continue
-            raw_box = line.get("bbox", block.get("bbox"))
-            lines.append((_box(raw_box), text))
+            for raw_box, text in _split_spans(line.get("spans", [])):
+                if text:
+                    lines.append((raw_box, text))
     lines.sort(key=lambda item: (item[0][1], item[0][0]))
     return lines
+
+
+def _split_spans(spans: list) -> list[tuple[BBox, str]]:
+    """One visual line can hold two columns. A wide gap starts a new line."""
+    ordered = sorted(
+        (span for span in spans if span.get("text")),
+        key=lambda span: (
+            float(span.get("bbox", (0.0, 0.0))[0]),
+            float(span.get("bbox", (0.0, 0.0, 0.0, 0.0))[1]),
+        ),
+    )
+    if not ordered:
+        return []
+    groups: list[list] = [[ordered[0]]]
+    previous_x1 = float(ordered[0].get("bbox", (0.0, 0.0, 0.0, 0.0))[2])
+    for span in ordered[1:]:
+        raw_box = span.get("bbox")
+        gap = float(raw_box[0]) - previous_x1 if raw_box is not None else 0.0
+        if gap > 24:
+            groups.append([span])
+        else:
+            groups[-1].append(span)
+        if raw_box is not None:
+            previous_x1 = float(raw_box[2])
+    pieces: list[tuple[BBox, str]] = []
+    for group in groups:
+        boxes = [_box(span["bbox"]) for span in group if span.get("bbox")]
+        if not boxes:
+            continue
+        bbox = (
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            max(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        )
+        pieces.append((bbox, _join_spans(group)))
+    return pieces
 
 
 def _join_spans(spans: list) -> str:
@@ -193,7 +228,11 @@ def _drawing_boxes(page: fitz.Page) -> list[tuple[str, BBox]]:
         for rect in cluster[1:]:
             union |= rect
         kind = "table" if len(cluster) >= 4 else "drawing"
-        grouped.append((kind, _box(union)))
+        box = _box(union)
+        # A rule or a code underline is not a figure.
+        if box[3] - box[1] < 14 or box[2] - box[0] < 14:
+            continue
+        grouped.append((kind, box))
     return grouped
 
 

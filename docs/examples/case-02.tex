@@ -15,8 +15,8 @@
 \begin{document}
 
 \begin{center}
-  {\large\bfseries Course}\\[0.3em]
-  {\Large\bfseries Homework \#4}
+  {\large\bfseries Math 154, Fall 2026, Prof.\ Tesler}\\[0.3em]
+  {\Large\bfseries Homework \#4, Due Friday October 23, 2026}
 \end{center}
 
 \textbf{Chapter 3 \#} 3.1, 3.4$^*$, 3.7$^*$, 3.8, 3.13\\
@@ -24,8 +24,8 @@ and Problem H-401 below.
 
 \medskip
 \textbf{Problem H-401.} All parts of this problem refer to Figure 1.21.
-(a--d) Do Question 3.3(a,b,c,d). See notes on 3.3 ∗ below.
 \begin{enumerate}[label=(\alph*), leftmargin=*]
+  \item[(a--d)] Do Question 3.3(a,b,c,d). See notes on 3.3 ∗ below.
   \item[(e)] Compute ecc(v5).
   \item[(f)] List the central vertices of the graph.
   \item[(g)] List the peripheral vertices of the graph.
@@ -34,142 +34,75 @@ and Problem H-401 below.
 \begin{center}
 \includegraphics[width=\linewidth]{figures/figure-1-21.png}
 
-{\small Figure 1.21.}
-Figure 1.21: A graph with nine vertices (a) | How many edges does G have? (b) | Write down N(v1), N(v5), d(v1) and d(v5), and $\delta$(G) and △(G). (c) | If X =
-\{v3, v6\}, how many edges does G -X have? (d) | How many components does G -\{v1, v3, v7\} have? (e) | Are K4, K1,7 and K2,3 subgraphs of G? DRAFT (f) | What
-is the length of a longest cycle in G? What about a longest path? (g) | Draw G/Y where Y = \{v1, v4, v5, v6, v7\}.
+{\small Figure 1.21. A graph with nine vertices}
 \end{center}
 
-\begin{center}
-\includegraphics[width=\linewidth]{figures/figure-3-3.png}
-
-{\small Figure 3.3: Breadth-ﬁrst search}
-\end{center}
-
-\noindent\textit{Question 3.3.} ◦ (a) | Use the breadth-ﬁrst and depth-ﬁrst search algorithms to ﬁnd spanning trees of the graph in Figure 1.21, with the root of the tree at v1 and the
-ordering of the vertices being (v1, v2, . . . , v9). Show all your work. (b) | Write down the heights of the BFS and DFS trees. (c) | Write down the radius of
-the graph. (d) | Write down the diameter of the graph.
+\noindent\textit{Question 3.3.} \begin{enumerate}
+\item[(a)] Use the breadth-ﬁrst and depth-ﬁrst search algorithms to ﬁnd spanning trees of the graph in Figure 1.21, with the root of the tree at v1 and the ordering of the
+vertices being (v1, v2, . . . , v9). Show all your work.
+\item[(b)] Write down the heights of the BFS and DFS trees.
+\item[(c)] Write down the radius of the graph.
+\item[(d)] Write down the diameter of the graph.
+\end{enumerate}
 
 \sol
+
+\hrule
 
 \bigskip
 \noindent\textbf{Question 3.1.}
-Question 3.1◦ Prove that every tree is bipartite.
-
-\begin{center}
-\includegraphics[width=\linewidth]{figures/figure-3-1.png}
-
-{\small Figure 3.1.}
-r such that every vertex of G is at distance at most r from some vertex of G is called the radius of G. For instance, the graph in Figure 1.3 has radius 2 but
-diameter 4, since every vertex is at distance at most 2 from (1, 1), whilst the shortest path from (0, 0) and (2, 2) has length four. Similarly, the graph in
-Figure 1.2 has radius 2 and diameter 4. For complete graphs, the radius and diameter are both 1. If v is a vertex in a connected graph G, we let Ni(v) denote
-the set of vertices at distance exactly i from v, so that N1(v) is exactly the neighborhood of v and N0(v) = \{v\}. Order the vertices of G. We build a
-breadth-ﬁrst search tree T in G as follows. First we add v to T -- the root of the tree. At any stage of the construction, we have a tree T whose vertex set is
-ordered (v0, v1, v2, . . . , vk) where v = v0. If V (T) = V (G), stop. Otherwise, since G is connected, there exists a smallest integer i such that some
-neighbor w of vi is not in T. Choose w to be the smallest neighbor of vi not in T in the ordering of the vertices of G, and then add the edge \{vi, w\} to T.
-The running time of the breadth-ﬁrst search algorithm is Figure 3.1: Spanning tree roughly |V (G)| + |E(G)|. In general, a graph has many spanning trees.
-Proposition 3.1.3 Any connected graph contains a spanning tree. The proof gives a fairly quick way to ﬁnd a spanning tree of a graph: search for a cycle and
-remove an edge of the cycle, and repeat until there are no cycles left. We next discuss an DRAFT algorithmic way for ﬁnding a spanning tree. 3.2 | Breadth-ﬁrst
-search One of the simplest things to check is whether a connected graph is bipartite. Namely, pick any vertex of the graph and place it in A. Then, all the
-neighbors of that vertex are forced to be in B. Then all their neighbors must be in A, and so on. We repeat this procedure on all components of the graph until
-all the vertices of the graph have been placed in A and in B. Applying this procedure to the graphs in Examples 1 -- 4, the reader may check that only the graph
-in Example 2 is not bipartite. There is a systematic way to check whether | ◁◁ a graph is bipartite, at the same time as producing a spanning tree in G. To
-describe this algorithm, we need the notion of distance in graphs. The distance between vertices u and v in a connected graph G, denoted dG(u, v), is the length
-of a shortest uv-path. For instance, we check in Figure 2.1 that dG(a, c) = dG(e, c) = dG(b, d) = 2 and any two other vertices are adjacent, so they are at
-distance 1. The maximum distance between any two vertices in a connected graph is called the diameter of G. The minimum 42
-\end{center}
+Prove that every tree is bipartite.
 
 \sol
 
+\hrule
+
 \bigskip
 \noindent\textbf{Question 3.4.}
-Question 3.4◦ Apply Prim's and Kruskal's Algorithms to the graph in Figure 3.5 to deter- mine minimum weight spanning trees in the graph. Apply Dijkstra's
-Algorithm to ﬁnd all shortest paths from vertex g. 51
+Apply Prim's and Kruskal's Algorithms to the graph in Figure 3.5 to determine minimum weight spanning trees in the graph. Apply Dijkstra's Algorithm to ﬁnd all
+shortest paths from vertex g.
 
 \begin{center}
 \includegraphics[width=\linewidth]{figures/figure-3-5.png}
 
-{\small Figure 3.5.}
-Pair of vertices | Shortest path `previous' array to p(v) = undeﬁned for all vertices, and set P = \{d\}. d | to | a | d e a Then we change the labels of the
-neighbors of d in Q = V (G) \textbackslash{} P as follows: d | to | b | d c b d | to | c | d c ℓ(a) = 6 | ℓ(c) = 1 | ℓ(e) = 2 d | to | d | d d | to | e | d e
-and we set the `previous' array to p(a) = p(c) = p(e) = d. d | to | f | d e a f Since c has the smallest label, let P = \{c, d\}. We change the labels of the
-neighbors of c in d | to | g | d e a f g Q as follows: ℓ(b) = 4 | ℓ(a) = 5 | and we set p(b) = p(a) = c. Since e has the smallest label, let P = \{e, c, d\}. We
-change the labels of the neighbors of e in Q as follows: ℓ(a) = 4 | and we set p(a) = c. Since a has the smallest label, let P = \{a, c, d, e\}. We change the
-labels of the neighbors of a in Q as follows: ℓ(f) = 6 | and we set p(f) = a. Since b has the smallest label, let P = \{a, b, c, d, e\}. We change the labels of
-the neighbors of b in Q as follows: ℓ(g) = 10 | and we set p(g) = b. Since f has the smallest label, let P = \{a, b, c, d, e, f\}. We ﬁnally let ℓ(g) = 8, p(g)
-= f, and | DRAFT P = \{a, b, c, d, e, f, g\} = V (G). This completes the proof, with the labelling of all the vertices being ℓ(a) = 4, ℓ(b) = 4, ℓ(c) = 1, ℓ(d)
-= 0, ℓ(e) = 2, ℓ(f) = 6, ℓ(g) = 10. These are the weights of the shortest paths from d to each vertex. The `previous' array is p(a) = e, p(b) = c, p(c) = d,
-p(d) = undeﬁned, p(e) = d, p(f) = a, p(g) = f. The shortest paths can be listed by backtracking using this array. For the shortest path from d to f, work
-backwards starting from f: p(f) = a; | p(a) = e; | p(e) = d. Reversing those gives the path deaf. Here is a table of the shortest paths: Figure 3.5: Dijkstra's
-Algorithm We ﬁrst assign all vertices except d the label $\infty$, whereas ℓ(d) = 0. We also initialize the 48 49
-\end{center}
-
-\begin{center}
-\includegraphics[width=\linewidth]{figures/drawing-3-5.png}
-
-{\small Figure 3.5.}
-\end{center}
-
-\begin{center}
-\includegraphics[width=\linewidth]{figures/figure-3-4.png}
-
-{\small Figure 3.4.}
-\end{center}
-
-\begin{center}
-\tabtitle{Figure 3.4.}
-\begin{tabular}{lc}
-\toprule
-graph has diameter and radius equal to two. & ◁◁\\
-\midrule
-3.3 & Characterizing bipartite graphs\\
-We now use breadth-ﬁrst search to prove a lemma characterizing bipartite graphs. Via this lemma, the Petersen graph in Figure 3.4 is not bipartite, since it contains a cycle of length ﬁve, for instance with vertex set \{1, 2, 7, 3, 5\} (in fact there are many cycles of length 5, 7 and 9). & ◁◁ Figure 3.4: Petersen graph We then add the neighbors of 1 in increasing order, namely, 2, 5 and then 9. So far our tree has edges \{1, 2\}, \{1, 5\} and \{1, 9\}. Now we move on to the ﬁrst vertex added in N1(v), namely 2. We add ﬁrst the vertex 6 and then the vertex 7, with edges \{2, 6\} and \{2, 7\}. 44\\
-\bottomrule
-\end{tabular}
+{\small Figure 3.5. Dijkstra's Algorithm}
 \end{center}
 
 \sol
 
+\hrule
+
 \bigskip
 \noindent\textbf{Question 3.7.}
-Question 3.7◦ Give a description of all graphs of radius 1 and diameter 2. DRAFT
+Give a description of all graphs of radius 1 and diameter 2.
 
 \begin{center}
 \includegraphics[width=\linewidth]{figures/figure-3-7.png}
 
-{\small Figure 3.7: Testing bipartiteness DRAFT}
+{\small Figure 3.7. Testing bipartiteness}
 \end{center}
 
 \sol
 
+\hrule
+
 \bigskip
 \noindent\textbf{Question 3.8.}
-| Prove that the vertices of an n-vertex connected graph can be ordered (v1, v2, . . . , vn) so that for i > 1, vi has at least one neighbor vj with j < i.
+Prove that the vertices of an n-vertex connected graph can be ordered (v1, v2, . . . , vn) so that for i > 1, vi has at least one neighbor vj with j < i.
 
 \begin{center}
 \includegraphics[width=\linewidth]{figures/figure-3-8.png}
 
-{\small Figure 3.8: Dodecahedron graph}
+{\small Figure 3.8. Dodecahedron graph}
 \end{center}
 
 \sol
 
+\hrule
+
 \bigskip
 \noindent\textbf{Question 3.13.}
-4 | Structure of connected graphs We just gave three equivalent characterizations of trees in Proposition 3.1.2. In general, we would like to describe how to
-build connected graphs: what are the basic building blocks of graphs? In this section, we visit basic theorems of structural graph theory, including notions of
-block decomposition, ear decomposition, and Menger's Theorems. 4.1 | Block decomposition* The main result in this section will be the block decomposition
-theorem. We require some deﬁnitions. A cut vertex of a graph G is a vertex x such that G-\{x\} has more components than G. A block of a graph is a maximal
-connected subgraph with no cut vertex -- a subgraph with as many edges as possible and no cut vertex. So a block is either K2 or is a graph which contains a
-cycle. For example in a tree, every block is K2. The block decomposition of a graph is just the set of all the blocks of the graph. An example of a block
-decomposition is shown below. DRAFT Question 3.13. Let G be an n-vertex graph with n $\geq$ 2 and $\delta$(G) $\geq$ (n -1)/2. Prove that G is connected and
-that the diameter of G is at most two. 52
-
-\begin{center}
-\includegraphics[width=\linewidth]{figures/image-p53-216-332-396-482.png}
-
-{\small Figure crop.}
-\end{center}
+Let G be an n-vertex graph with n $\geq$ 2 and $\delta$(G) $\geq$ (n -1)/2. Prove that G is connected and that the diameter of G is at most two.
 
 \sol
 
@@ -177,13 +110,9 @@ that the diameter of G is at most two. 52
 $^*\textbf{Notes:}
 
 \begin{description}[leftmargin=1.5em, style=nextline]
-  ∗Notes:
-
-  DFS/BFS: Please use the versions of the DFS and BFS algorithms that we covered in class. You may
-
-  encounter different versions in other classes, textbooks, or internet sources; beware that
-
-  they may return different results.
+  \item[] DFS/BFS: Please use the versions of the DFS and BFS algorithms that we covered in class. You may
+encounter different versions in other classes, textbooks, or internet sources; beware that
+they may return different results.
 
   \item[3.3:]
   \begin{itemize}[leftmargin=*]
@@ -201,8 +130,7 @@ found by Dijkstra's Algorithm.
 
   \item[3.7:] ``All graphs'' refers to all simple graphs.
 Give a constructive solution.
-A common mistake is to just give an example or one type of solution, instead of character-
-izing all solutions.
+A common mistake is to just give an example or one type of solution, instead of characterizing all solutions.
 
 \end{description}
 

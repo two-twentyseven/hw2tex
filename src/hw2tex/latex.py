@@ -52,9 +52,9 @@ _UNICODE = {
 }
 
 _LINE_PART = re.compile(r"^\s*\(([a-z])\)\s*(.*)$", re.I)
-_LINE_GROUP = re.compile(r"^\s*\(([a-z])\s*(?:--|—|-)\s*([a-z])\)\s*(.*)$", re.I)
+_LINE_GROUP = re.compile(r"^\s*\(([a-z])\s*(?:-{1,3}|−|–|—)\s*([a-z])\)\s*(.*)$", re.I)
 _LINE_LIST = re.compile(r"^\s*\(([a-z](?:\s*,\s*[a-z])+)\)\s*(.*)$", re.I)
-_INLINE_PART = re.compile(r"(?<![\w])\(([a-z])\)\s+", re.I)
+_INLINE_PART = re.compile(r"(?<![\w])(?<!part )(?<!Part )\(([a-z])\)\s+", re.I)
 _PREFACE = re.compile(
     r"^(?:relevant\s+(?:sections?|lecture\s+notes)\b|lecture\s+notes\s*:)",
     re.I,
@@ -276,17 +276,21 @@ def _render_verstraete(
         elif locals_:
             lines.append(_local_trailer([item.ref.local_id or "" for item in locals_]))
         lines.append("")
+    begun = False
     for item in locals_:
+        begun = _separate(lines, begun)
         _append_cover_local(item, lines)
         lines.append("")
     # The cover names chapter questions. Each resolved one is still printed.
     for item in listed:
+        begun = _separate(lines, begun)
         _append_pulled(item, lines)
         lines.append("")
     inlined = _inlined_keys(locals_)
     for item in pulled:
         if _already_inlined(item, inlined):
             continue
+        begun = _separate(lines, begun)
         _append_pulled(item, lines)
         lines.append("")
     for raw in pending:
@@ -326,9 +330,21 @@ def _homework_banner(title: str, due: str) -> str:
     return left
 
 
+def _separate(lines: list[str], begun: bool) -> bool:
+    """A rule between problems. The first problem on the sheet has none above it."""
+    if begun:
+        lines.append(r"\hrule")
+        lines.append("")
+    return True
+
+
 def _append_preface(preface: list[str], lines: list[str]) -> None:
     if not preface:
         return
+    flat: list[str] = []
+    for line in preface:
+        flat.extend(part.strip() for part in line.splitlines() if part.strip())
+    preface = flat
     for index, line in enumerate(preface):
         text = _promote(line)
         if index == 0:
@@ -341,7 +357,16 @@ def _append_preface(preface: list[str], lines: list[str]) -> None:
 
 _CHAPTER_LINE = re.compile(r"^Chapter\s+(\d+)\s*#\s*(.*)$", re.I)
 _TRAILER = re.compile(r"^and\s+problems?\b", re.I)
-_HINT_HEADER = re.compile(r"^(?:\*+\s*)?(?:notes|hints?|clarifications?)\b", re.I)
+_HINT_HEADER = re.compile(
+    r"^(?:[*∗]+\s*)?(?:notes|hints?(?:\s*/\s*clarifications?)?|clarifications?)\s*:?\s*$",
+    re.I,
+)
+_PAGE_HEADER = re.compile(
+    r"^(?:"
+    r"\d{2,4}\s+Chapter\s+\d+\b.*"
+    r"|Section\s+\d+(?:\.\d+)+\s+\S.*\s\d{2,4}"
+    r")$"
+)
 _BOOK_POINTER_NOTE = re.compile(r"\s+\b(?:from|in)\s+the\s+(?:book|textbook)\b", re.I)
 
 
@@ -550,7 +575,7 @@ def _append_cover_local(item: ResolvedProblem, lines: list[str]) -> None:
     parts: list[tuple[str, str]] = []
     if split is not None:
         intro, parts = split
-    intro_lines = _prose_lines(intro, wrap=True) if intro.strip() else []
+    intro_lines = _render_prose_or_grid(intro) if intro.strip() else []
     lines.append(r"\medskip")
     if intro_lines:
         lines.append(rf"\textbf{{Problem {ident}.}} {intro_lines[0]}")
@@ -608,7 +633,7 @@ def _append_notes(notes: list[str], lines: list[str]) -> None:
     lines.append(r"\begin{description}[leftmargin=1.5em, style=nextline]")
     for label, body in entries:
         if not label:
-            lines.extend(_prefix_first(r"  ", _prose_lines(body, wrap=True)))
+            lines.extend(_prefix_first(r"  \item[] ", _prose_lines(body, wrap=True)))
             lines.append("")
             continue
         split = _split_subparts(body) if body else None
@@ -658,7 +683,11 @@ def _hint_entries(blocks: list[str]) -> list[tuple[str, str]]:
                 if match.group(2).strip():
                     buffer.append(match.group(2).strip())
             elif label is None:
-                entries.append(("", line))
+                if entries and entries[-1][0] == "":
+                    previous = entries[-1][1]
+                    entries[-1] = ("", f"{previous}\n{line}")
+                else:
+                    entries.append(("", line))
             else:
                 buffer.append(line)
         flush()
@@ -894,6 +923,7 @@ def _render_body(text: str, style: str = "larsen") -> list[str]:
 
 def _render_prose_or_grid(text: str) -> list[str]:
     """Prose stays prose. A run of pipe rows becomes a booktabs table."""
+    text = _lift_diagram_labels(text)
     rendered: list[str] = []
     prose: list[str] = []
     grid: list[str] = []
@@ -916,17 +946,64 @@ def _render_prose_or_grid(text: str) -> list[str]:
         prose.extend(grid)
         grid.clear()
 
-    for line in text.replace("\r\n", "\n").split("\n"):
-        if " | " in line:
+    sketch: list[str] = []
+
+    def flush_sketch() -> None:
+        if len(sketch) >= 4:
             flush_prose()
-            grid.append(line.strip())
+            rendered.append(r"\begin{verbatim}")
+            rendered.extend(sketch)
+            rendered.append(r"\end{verbatim}")
         else:
+            prose.extend(sketch)
+        sketch.clear()
+
+    for line in text.replace("\r\n", "\n").split("\n"):
+        stripped = line.strip()
+        if stripped and _PAGE_HEADER.match(stripped):
+            continue
+        if " | " in line:
+            flush_sketch()
+            flush_prose()
+            grid.append(stripped)
+        elif _is_sketch_line(stripped):
             flush_grid()
-            if line.strip():
+            flush_prose()
+            sketch.append(stripped)
+        else:
+            flush_sketch()
+            flush_grid()
+            if stripped:
                 prose.append(line)
+    flush_sketch()
     flush_grid()
     flush_prose()
     return rendered
+
+
+def _is_sketch_line(line: str) -> bool:
+    """A graph drawn as one label per line. Not a part marker and not a sentence."""
+    if not line or _part_match(line) or _PAGE_HEADER.match(line):
+        return False
+    if len(line) > 24:
+        return False
+    words = line.replace(",", " ").split()
+    if len(words) > 6:
+        return False
+    if "," not in line and len(line.split()) > 3:
+        return False
+    return True
+
+
+def _lift_diagram_labels(text: str) -> str:
+    """Pull node labels out of a sentence. A label list that is already alone stays."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    short = [line.strip() for line in lines if _is_sketch_line(line.strip())]
+    prose = [line for line in lines if line.strip() and not _is_sketch_line(line.strip())]
+    nodes = [line for line in short if len(line.split()) <= 2]
+    if len(nodes) < 6 or not prose:
+        return text
+    return "\n".join([*prose, *short])
 
 
 def _prefix_first(prefix: str, prose: list[str]) -> list[str]:
@@ -960,8 +1037,9 @@ def _split_subparts(text: str) -> tuple[str, list[tuple[str, str]]] | None:
 def _parts_still_inline(split: tuple[str, list[tuple[str, str]]]) -> bool:
     """A part body can still hide (b) on the same line. An aside in the intro stays prose."""
     _intro, parts = split
+    used = {label for label, _body in parts}
     blob = "\n".join(part for _label, part in parts)
-    return len(_INLINE_PART.findall(blob)) >= 1
+    return any(match.group(1).lower() not in used for match in _INLINE_PART.finditer(blob))
 
 
 def _split_part_lines(text: str) -> tuple[str, list[tuple[str, str]]] | None:
@@ -979,11 +1057,18 @@ def _split_part_lines(text: str) -> tuple[str, list[tuple[str, str]]] | None:
                 buffer.append(line.strip())
             continue
         found = True
+        new_label, rest = matched
+        # "your solution in" / "(b) may" is the same part, not a second (b).
+        if label is not None and (
+            new_label == label or any(new_label == existing for existing, _body in items)
+        ):
+            buffer.append(line.strip())
+            continue
         if label is None:
             intro.extend(buffer)
         else:
             items.append((label, " ".join(buffer).strip()))
-        label, rest = matched
+        label = new_label
         buffer = [rest.strip()] if rest.strip() else []
     if label is not None:
         items.append((label, " ".join(buffer).strip()))
@@ -1016,7 +1101,14 @@ def _contiguous(letters: list[str]) -> bool:
 
 def _prose_lines(text: str, wrap: bool) -> list[str]:
     lines: list[str] = []
+    joined: list[str] = []
     for line in text.strip("\n").split("\n"):
+        piece = line.strip()
+        if joined and joined[-1].endswith("-") and piece[:1].islower():
+            joined[-1] = joined[-1][:-1] + piece
+        else:
+            joined.append(line)
+    for line in joined:
         if not line.strip():
             lines.append("")
             continue
@@ -1086,48 +1178,54 @@ def _render_figure(attachment: Attachment) -> list[str]:
     rows, prose = _partition_rows(raw)
     prose_flat = " ".join(prose.split())
     # No crop: scatter rows are a table. A caption sentence is not a picture.
-    if rows and not image:
-        caption = _figure_caption(attachment, prose_flat) if prose_flat else _figure_label(attachment).rstrip(".")
-        return _booktabs(caption, rows)
-    if not image and not raw.strip():
-        return []
+    if not image:
+        if rows:
+            caption = _figure_caption(attachment, prose_flat) if prose_flat else _figure_label(attachment).rstrip(".")
+            return _booktabs(caption, rows)
+        caption = _figure_caption(attachment, " ".join(raw.split()))
+        label = _figure_label(attachment).rstrip(".")
+        if not caption or caption.rstrip(".").lower() == label.lower():
+            return []
+        return ["", *_prose_lines(caption, wrap=True)]
     lines = ["", r"\begin{center}"]
-    if image:
-        lines.append(rf"\includegraphics[width=\linewidth]{{{image}}}")
+    lines.append(rf"\includegraphics[width=\linewidth]{{{image}}}")
     caption_source = prose_flat if rows else " ".join(raw.split())
     caption = _figure_caption(attachment, caption_source)
     if caption:
-        if image:
-            lines.append("")
+        lines.append("")
         lines.append(r"{\small " + _promote(caption) + "}")
-    if not rows and raw.strip() and " ".join(raw.split()) not in caption:
-        lines.extend(_prose_lines(raw, wrap=True))
     lines.append(r"\end{center}")
-    if rows:
-        lines.extend(_booktabs(caption or _figure_label(attachment).rstrip("."), rows))
     return lines
 
 
 def _figure_caption(attachment: Attachment, text: str) -> str:
     label = _figure_label(attachment)
-    if not text:
+    flat = " ".join(text.split())
+    if not label:
+        sentence = re.split(r"(?<=[.!?])\s+", flat, maxsplit=1)[0].strip() if flat else ""
+        return sentence if sentence and len(sentence) <= 140 else ""
+    if not flat or _PAGE_HEADER.match(flat):
         return label
     label_key = label.rstrip(".").lower()
-    if text.lower().startswith(label_key):
-        return text if len(text) <= 160 else label
-    if len(label) + 1 + len(text) <= 160:
-        return f"{label} {text}"
-    return label
+    if flat.lower().startswith(label_key):
+        flat = flat[len(label_key) :].lstrip(" .:")
+    sentence = re.split(r"(?<=[.!?])\s+", flat, maxsplit=1)[0].strip()
+    if not sentence or len(sentence) > 140:
+        return label
+    if sentence.lower().startswith(label_key):
+        return sentence if len(sentence) <= 160 else label
+    shown = label if label.endswith(".") else label + "."
+    return f"{shown} {sentence}".strip()
 
 
 def _figure_label(attachment: Attachment) -> str:
     kind = (attachment.kind or "").lower()
     if kind == "region":
         return "Crop of this problem."
-    if kind == "table":
-        return "Table crop."
-    if kind in {"drawing", "image", "graphic", "plot"} and not attachment.numbers:
-        return "Figure crop."
+    if kind == "table" and not attachment.numbers and not attachment.name:
+        return ""
+    if kind in {"drawing", "image", "graphic", "plot"} and not attachment.numbers and not attachment.name:
+        return ""
     numbers = ".".join(attachment.numbers)
     if numbers:
         return f"Figure {numbers}."
@@ -1187,8 +1285,21 @@ def _render_block(attachment: Attachment) -> list[str]:
         return []
     if text.strip():
         heading_plain = _block_heading(attachment)
-        prose = _prose_lines(_without_leading_label(heading_plain, text), wrap=True)
+        body = _without_leading_label(heading_plain, text)
+        if kind in {"question", "exercise", "problem", "example", "conceptual"}:
+            body = problem_prose(body)
+        if kind in {"question", "exercise", "problem", "conceptual"} and body.strip():
+            heading = escape_latex(heading_plain)
+            rows = _render_body(body, style="larsen")
+            if kind == "definition":
+                return ["", r"\noindent\textbf{" + heading + ".}", "", *rows]
+            return ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", rows)]
+        prose = _prose_lines(body, wrap=True) if body.strip() else []
         heading = escape_latex(heading_plain)
+        if not prose:
+            if kind in {"theorem", "lemma", "corollary"}:
+                return []
+            return ["", r"\noindent\textit{" + heading + "."]
         if kind == "definition":
             return ["", r"\noindent\textbf{" + heading + ".}", "", *prose]
         return ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", prose)]
@@ -1236,6 +1347,9 @@ def _booktabs(title: str, rows: list[list[str]]) -> list[str]:
 def _join_title(title: str, caption: str) -> str:
     caption = " ".join(caption.split()).strip()
     title = " ".join(title.split()).strip()
+    # Leftover section prose is not a caption. Keep the short table name.
+    if len(caption) > 90:
+        caption = ""
     if not caption:
         return title
     if not title or caption.lower().startswith(title.lower().rstrip(".")):
@@ -1251,7 +1365,10 @@ def _without_leading_label(heading: str, text: str) -> str:
     if not prefix:
         return text
     updated = re.sub(rf"^\s*{re.escape(prefix)}\s*\.?\s*", "", text, count=1, flags=re.I)
-    return updated if updated.strip() else text
+    words = re.findall(r"[A-Za-z]{4,}", updated)
+    if not updated.strip() or len(words) < 2:
+        return ""
+    return updated
 
 
 def _colspec(rows: list[list[str]]) -> str:
@@ -1288,8 +1405,27 @@ def _partition_rows(text: str) -> tuple[list[list[str]] | None, str]:
     width = max(counts, key=lambda item: (counts[item], -item))
     if counts[width] < 2:
         return None, ""
-    rows = [cells for _, cells in parsed if len(cells) == width]
-    caption = [line for line, cells in parsed if len(cells) != width]
+    rows: list[list[str]] = []
+    caption: list[str] = []
+    seen_grid = False
+    for line, cells in parsed:
+        if len(cells) == width and all(len(cell) <= 60 for cell in cells):
+            seen_grid = True
+            rows.append(cells)
+            continue
+        tokens = line.split()
+        # "Tree Grams" has no pipe, but it is the header of the grid under it.
+        if (
+            not seen_grid
+            and len(tokens) == width
+            and 2 <= len(tokens) <= 6
+            and len(line) <= 40
+            and not re.search(r"[.!?]", line)
+            and all(len(token) <= 16 for token in tokens)
+        ):
+            rows.append(tokens)
+            continue
+        caption.append(line)
     if len(rows) < 2:
         return None, ""
     return rows, " ".join(caption)
@@ -1302,7 +1438,15 @@ def _line_cells(line: str) -> list[str]:
         return [cell.strip() for cell in line.split("\t")]
     if re.search(r" {2,}", line):
         return [cell.strip() for cell in re.split(r" {2,}", line) if cell.strip()]
-    return line.split()
+    parts = line.split()
+    if (
+        2 <= len(parts) <= 6
+        and len(line) <= 60
+        and any(re.search(r"\d", part) for part in parts)
+        and all(len(part) <= 24 for part in parts)
+    ):
+        return parts
+    return [line]
 
 
 def _table_title(attachment: Attachment) -> str:

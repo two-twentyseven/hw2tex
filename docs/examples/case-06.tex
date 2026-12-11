@@ -11,8 +11,8 @@
 \begin{document}
 
 \begin{center}
-  {\large\bfseries Course}\\[0.3em]
-  {\Large\bfseries Homework problems continue on next page.}
+  {\large\bfseries Math 154, Fall 2026, Prof.\ Tesler}\\[0.3em]
+  {\Large\bfseries Homework \#10, Due Friday December 4, 2026}
 \end{center}
 
 \textbf{Chapter 5 \#} 5.12$^*$\\
@@ -20,18 +20,21 @@ and Problems H-1001 through H-1003 below (see both pages).
 
 \medskip
 \textbf{Problem H-1001.} This network has source a and sink d, and
-2
-c
 the number written on each edge is its capacity:
+\begin{verbatim}
+e
+c
+2
 3
 1
 3
-2
 a
+2
 d
-4
 3
+4
 b
+\end{verbatim}
 \begin{enumerate}[label=(\alph*), leftmargin=*]
   \item[(a)] Determine all cuts in this network. Then find which cut(s) have the minimum capacity.
   \item[(b)] Find all maximal flows in this network where the flow on all edges is an integer.
@@ -40,12 +43,15 @@ class, we started with restrictions, but later we did the full version where the
 capacities; the question is about the flow.
 \end{enumerate}
 
+\hrule
+
 \medskip
-\textbf{Problem H-1002.} Students a, b, c, d, e apply for internships 1, 2, 3, 4, 5. Students rank the intern-
-ships from first choice to last choice (listed left to right), and vice-versa:
-Internship
-Preferences
+\textbf{Problem H-1002.} Students a, b, c, d, e apply for internships 1, 2, 3, 4, 5. Students rank the internships from first choice to last choice (listed left to right), and
+vice-versa:
+\begin{verbatim}
 Student
+Preferences
+Internship
 Preferences
 a
 3, 2, 1, 4, 5
@@ -67,6 +73,7 @@ e
 4, 3, 5, 1, 2
 5
 d, b, c, e, a
+\end{verbatim}
 \begin{enumerate}[label=(\alph*), leftmargin=*]
   \item[(a)] Use the Gale-Shapley algorithm with unmatched students applying to internships at each round, to find a perfect matching.
   \item[(b)] Use the Gale-Shapley algorithm with unmatched internships making provisional offers to students each round, to find a perfect matching.
@@ -74,17 +81,18 @@ d, b, c, e, a
 internship y are not matched, but they each prefer each other over their current match.
 \end{enumerate}
 
+\hrule
+
 \medskip
 \textbf{Problem H-1003.} Meet the newest art gallery in town:
 \begin{enumerate}[label=(\alph*), leftmargin=*]
   \item[(a)] Draw a triangulation of the art gallery.
-  \item[(b)] Using your triangulation, show how to place cameras so that they guard the whole interior
-of the gallery.
-  \item[(c)] Your solution in
-  \item[(b)] may or may not have been optimal.
-Now show how to guard the
-interior with the minimum number of cameras possible, and prove that it's minimum.
+  \item[(b)] Using your triangulation, show how to place cameras so that they guard the whole interior of the gallery.
+  \item[(c)] Your solution in (b) may or may not have been optimal. Now show how to guard the interior with the minimum number of cameras possible, and prove that it's
+minimum.
 \end{enumerate}
+
+\hrule
 
 \bigskip
 \noindent\textbf{Question 5.12.}
@@ -97,11 +105,8 @@ the same row or column, such that each entry is a 1.
 $^*\textbf{Notes:}
 
 \begin{description}[leftmargin=1.5em, style=nextline]
-  ∗Hints/clarifications:
-
   \item[5.12:] A 0-1 matrix means all entries are 0's and 1's. The n entries selected as stated in the
 problem form a permutation matrix.
-e
 
 \end{description}
 

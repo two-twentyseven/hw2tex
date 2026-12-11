@@ -73,7 +73,29 @@ _LIST_MODE = re.compile(r"^(Conceptual|Applied)$", re.I)
 _SECTION_ONLY = re.compile(r"^(\d+)\.(\d+)$")
 _ITEM_LINE = re.compile(r"^(\d+)\.\s+(\S.*)$")
 _RUNNING_HEADER = re.compile(r"^\d+\.\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,5}$")
-_ROW_SLACK = 3.0
+# "658 Chapter 14 Nonparametric Statistics" and "Section 11.3 The Linear Model 555".
+_PAGE_HEADER = re.compile(
+    r"^(?:"
+    r"\d{2,4}\s+Chapter\s+\d+\b.*"
+    r"|Section\s+\d+(?:\.\d+)+\s+\S.*\s\d{2,4}"
+    r")$"
+)
+# "4" beside "Structure of connected graphs", or "4.1" beside "Block decomposition*".
+_STRUCT_TITLE = re.compile(r"^[A-Z][\w'’*-]*(?:\s+[\w'’*-]+){1,7}\*?$")
+# ISLR table cells sit a few points off the observation baseline.
+_ROW_SLACK = 6.0
+_FURNITURE = re.compile(r"^(?:This is page \d+|Printer:\s*\S.*)$", re.I)
+
+
+def document_text(document) -> str:
+    """Homework text in reading order, so a side-by-side table is not interleaved."""
+    chunks: list[str] = []
+    for page in document.pages:
+        ordered, _gutter = _reading_order(page.lines, page.width)
+        text = "\n".join(line.text for line in ordered if line.text.strip())
+        if text:
+            chunks.append(text)
+    return "\n".join(chunks)
 
 
 def index_textbook(
@@ -116,6 +138,7 @@ def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObj
     graphics = {page.number: page.graphics for page in pages}
     kinds = [_classify(line.text, default_role) for line in lines]
     _mark_exercise_lists(lines, kinds)
+    _mark_structural_headings(lines, kinds)
     chapter: int | None = None
     objects: list[IndexedObject] = []
     index = 0
@@ -225,6 +248,8 @@ def _classify(text: str, default_role: str = "problem") -> tuple[str, object]:
     chapter = _CHAPTER.match(text)
     if chapter:
         return ("heading", int(chapter.group(1)))
+    if _FURNITURE.match(text):
+        return ("heading", None)
     if _SECTION.match(text):
         # "5.2 Hall's Theorem" and "2.1 Basic Theorems" are headings, not entries.
         return ("heading", int(_SECTION.match(text).group(1)))  # type: ignore[union-attr]
@@ -272,9 +297,14 @@ def _object(
     heights: dict[int, float],
     gutters: dict[int, float | None] | None = None,
 ) -> IndexedObject:
-    text = _object_text(role, body)
+    display = _display_lines(role, body, gutters or {})
+    text = _object_text(role, display, gutters or {})
     owned = _graphics_in_territory(body[0], end_line, body, graphics, heights, gutters or {})
-    spans = _spans(body, owned)
+    if role == "figure":
+        owned = _near_caption(body[0], owned)
+        spans = _spans(display, ())
+    else:
+        spans = _spans(display if role == "table" else body, owned)
     bbox = spans[0].bbox if spans else body[0].bbox
     return IndexedObject(
         role=role,
@@ -289,7 +319,87 @@ def _object(
     )
 
 
-def _object_text(role: str, body: list[TextLine]) -> str:
+def _mark_structural_headings(lines: list[TextLine], kinds: list[tuple[str, object]]) -> None:
+    """A chapter or section title split across two spans ends the previous object."""
+    for index, line in enumerate(lines[:-1]):
+        if kinds[index][0] != "body" or kinds[index + 1][0] != "body":
+            continue
+        nxt = lines[index + 1]
+        if nxt.page != line.page:
+            continue
+        # A chapter number can sit above its title, not on the same baseline.
+        gap = abs(nxt.bbox[1] - line.bbox[1])
+        if gap > 6 and not (gap <= 40 and re.fullmatch(r"\d{1,2}", " ".join(line.text.split()))):
+            continue
+        if line.bbox[0] > 120:
+            continue
+        text = " ".join(line.text.split())
+        title = " ".join(nxt.text.split())
+        if len(title) < 12 or not _STRUCT_TITLE.match(title):
+            continue
+        if re.fullmatch(r"\d{1,2}", text):
+            kinds[index] = ("heading", int(text))
+            kinds[index + 1] = ("heading", int(text))
+        elif re.fullmatch(r"\d+\.\d+\*?", text):
+            kinds[index] = ("heading", None)
+            kinds[index + 1] = ("heading", None)
+
+
+def _display_lines(
+    role: str,
+    body: list[TextLine],
+    gutters: dict[int, float | None],
+) -> list[TextLine]:
+    """Caption or grid for a figure or table. Questions keep their full statement."""
+    if role == "figure":
+        return _caption_lines(body)
+    if role == "table" and len(body) > 1:
+        return [body[0], *_table_lines(body[1:], gutters)]
+    return body
+
+
+def _caption_lines(body: list[TextLine]) -> list[TextLine]:
+    """The figure label and one caption line, not the section that follows it."""
+    if not body:
+        return []
+    chosen = [body[0]]
+    label = body[0].text.strip()
+    # "Figure 3.1: Petersen graph" already carries the caption.
+    if ":" in label and len(label.split(":", 1)[1].strip()) > 3:
+        return chosen
+    if len(body) == 1:
+        return chosen
+    nxt = body[1]
+    text = nxt.text.strip()
+    gap = nxt.bbox[1] - body[0].bbox[3]
+    if nxt.page != body[0].page or gap < -2 or gap > 36:
+        return chosen
+    if not text or len(text) > 180 or _PAGE_HEADER.match(text) or _LABEL.match(text):
+        return chosen
+    chosen.append(nxt)
+    return chosen
+
+
+def _near_caption(start: TextLine, graphics: list[Graphic]) -> list[Graphic]:
+    """Drawings that sit with the caption. A later section's art stays out."""
+    kept: list[Graphic] = []
+    for graphic in graphics:
+        if graphic.page != start.page:
+            continue
+        top = graphic.bbox[1]
+        if top < start.bbox[1] - 8:
+            continue
+        if top - start.bbox[3] > 340:
+            continue
+        kept.append(graphic)
+    return kept
+
+
+def _object_text(
+    role: str,
+    body: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> str:
     """Join prose with spaces. Keep a table's cells as rows, not only its caption.
 
     Cells that share a baseline become one row. A caption that is not a grid
@@ -297,13 +407,16 @@ def _object_text(role: str, body: list[TextLine]) -> str:
     definition, or corollary stores its statement, not a second copy of the label.
     """
     if role == "table" and len(body) > 1:
-        return _table_text(body[1:])
+        return _table_text(body[1:], gutters)
     if role in _STATEMENT_ROLES:
-        return _statement_text(body)
-    return _text_keeping_grids(body)
+        return _statement_text(body, gutters)
+    return _text_keeping_grids(body, gutters)
 
 
-def _statement_text(body: list[TextLine]) -> str:
+def _statement_text(
+    body: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> str:
     """Textbook sentence for a numbered result. The label line is not the statement."""
     if not body:
         return ""
@@ -317,25 +430,64 @@ def _statement_text(body: list[TextLine]) -> str:
             lines = lines[1:]
     if not lines:
         return ""
-    return _text_keeping_grids(lines)
+    return _text_keeping_grids(lines, gutters)
 
 
-def _table_text(lines: list[TextLine]) -> str:
-    visual = _visual_rows(lines)
+def _table_text(
+    lines: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> str:
+    kept = _table_lines(lines, gutters)
+    if not kept:
+        return ""
+    visual = _rows_for(kept, gutters)
     if len(visual) == 1 and len(visual[0]) == 1:
         return visual[0][0].text
     return "\n".join(_format_row(row) for row in visual)
 
 
-def _text_keeping_grids(lines: list[TextLine]) -> str:
+def _table_lines(
+    lines: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> list[TextLine]:
+    """Header and cell rows. Section prose after the grid is not part of the table."""
+    visual = _rows_for(lines, gutters)
+    kept: list[TextLine] = []
+    started = False
+    for row in visual:
+        formatted = _format_row(row).strip()
+        if _PAGE_HEADER.match(formatted) or _RUNNING_HEADER.match(formatted):
+            if started:
+                break
+            continue
+        gridish = _is_grid_row(row) or _is_record_line(formatted)
+        if gridish and all(len(cell) <= 80 for cell in _format_row(row).split("|")):
+            started = True
+            kept.extend(row)
+            continue
+        if len(formatted) > 100:
+            if started:
+                break
+            continue
+        if not started:
+            kept.extend(row)
+        else:
+            break
+    return kept
+
+
+def _text_keeping_grids(
+    lines: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> str:
     """Space-join prose. A run of numeric rows stays one line per row."""
-    visual = _visual_rows(lines)
+    visual = _rows_for(lines, gutters)
     parts: list[str] = []
     prose: list[str] = []
 
     def flush() -> None:
         if prose:
-            parts.append(" ".join(prose))
+            parts.append(_join_wrapped(prose))
             prose.clear()
 
     def line_text(row: list[TextLine]) -> str:
@@ -356,13 +508,59 @@ def _text_keeping_grids(lines: list[TextLine]) -> str:
             index += len(records)
             continue
         piece = line_text(visual[index])
-        if _RUNNING_HEADER.match(piece.strip()):
+        if _RUNNING_HEADER.match(piece.strip()) or _PAGE_HEADER.match(piece.strip()):
             index += 1
             continue
         prose.append(piece)
         index += 1
     flush()
     return "\n".join(parts)
+
+
+def _rows_for(
+    lines: list[TextLine],
+    gutters: dict[int, float | None] | None = None,
+) -> list[list[TextLine]]:
+    """Cluster baselines in reading order. Do not re-sort a column back into the other."""
+    if not lines:
+        return []
+    columns = gutters or {}
+    rows: list[list[TextLine]] = []
+    for line in lines:
+        if rows:
+            previous = rows[-1][-1]
+            center = (line.bbox[1] + line.bbox[3]) / 2
+            previous_center = (previous.bbox[1] + previous.bbox[3]) / 2
+            same = abs(center - previous_center) <= _ROW_SLACK and line.page == previous.page
+            gutter = columns.get(line.page)
+            if gutter is not None and not _same_column(line.bbox, previous.bbox, gutter):
+                same = False
+            elif gutter is None and line.bbox[0] - previous.bbox[2] > 36:
+                # A long sentence must not swallow the column beside it.
+                # Two short cells are a table row and stay together.
+                if previous.bbox[2] - previous.bbox[0] > 80:
+                    same = False
+            if same:
+                rows[-1].append(line)
+                continue
+        rows.append([line])
+    return rows
+
+
+def _join_wrapped(pieces: list[str]) -> str:
+    """Join lines. A hyphen at the end of a line is a line-break, not a word."""
+    text = ""
+    for piece in pieces:
+        piece = piece.strip()
+        if not piece:
+            continue
+        if text.endswith("-") and piece[:1].islower():
+            text = text[:-1] + piece
+        elif text:
+            text = f"{text} {piece}"
+        else:
+            text = piece
+    return text
 
 
 def _grid_run(rows: list[list[TextLine]], start: int) -> list[list[TextLine]]:
@@ -451,7 +649,11 @@ def _format_row(row: list[TextLine]) -> str:
     return " | ".join(line.text for line in ordered)
 
 
-def _visual_rows(lines: list[TextLine], gutter: float | None = None) -> list[list[TextLine]]:
+def _visual_rows(
+    lines: list[TextLine],
+    gutter: float | None = None,
+    slack: float = _ROW_SLACK,
+) -> list[list[TextLine]]:
     """Cluster text-layer lines that share a baseline. Do not invent cells.
 
     Lines on opposite sides of a column gutter stay apart, even when their
@@ -464,7 +666,7 @@ def _visual_rows(lines: list[TextLine], gutter: float | None = None) -> list[lis
         if rows:
             previous = rows[-1][0]
             previous_center = (previous.bbox[1] + previous.bbox[3]) / 2
-            same_band = abs(center - previous_center) <= _ROW_SLACK and line.page == previous.page
+            same_band = abs(center - previous_center) <= slack and line.page == previous.page
             if gutter is not None and not _same_column(line.bbox, previous.bbox, gutter):
                 same_band = False
             if same_band:
@@ -482,7 +684,8 @@ def _reading_order(lines: tuple[TextLine, ...] | list[TextLine], width: float) -
     gutter = _column_gutter([[line] for line in pending], width)
     rows = _visual_rows(pending, gutter)
     if gutter is None:
-        return [line for row in rows for line in sorted(row, key=lambda item: item.bbox[0])], None
+        loose = _visual_rows(pending, None, slack=8)
+        return _band_order(loose, width)
     ordered: list[TextLine] = []
     pending_left: list[list[TextLine]] = []
     pending_right: list[list[TextLine]] = []
@@ -508,11 +711,84 @@ def _reading_order(lines: tuple[TextLine, ...] | list[TextLine], width: float) -
     return ordered, gutter
 
 
+def _band_order(
+    rows: list[list[TextLine]],
+    width: float,
+) -> tuple[list[TextLine], float | None]:
+    """Read a side-by-side exercise and its table down the left, then the right.
+
+    A single-column page stays in baseline order. A run of rows that pair a long
+    left line with text across a wide gap is the two-column exercise block.
+    """
+    split_at: list[float | None] = []
+    for row in rows:
+        split_at.append(_row_split(row, width))
+    ordered: list[TextLine] = []
+    gutter_hits: list[float] = []
+    index = 0
+    while index < len(rows):
+        if split_at[index] is None:
+            ordered.extend(sorted(rows[index], key=lambda item: item.bbox[0]))
+            index += 1
+            continue
+        end = index
+        while end < len(rows) and (split_at[end] is not None or _inside_band(split_at, end)):
+            end += 1
+        if end - index < 3:
+            for row in rows[index:end]:
+                ordered.extend(sorted(row, key=lambda item: item.bbox[0]))
+            index = end
+            continue
+        left: list[TextLine] = []
+        right: list[TextLine] = []
+        for row, cut in zip(rows[index:end], split_at[index:end], strict=True):
+            if cut is None:
+                left.extend(sorted(row, key=lambda item: item.bbox[0]))
+                continue
+            gutter_hits.append(cut)
+            for line in sorted(row, key=lambda item: item.bbox[0]):
+                if (line.bbox[0] + line.bbox[2]) / 2 <= cut:
+                    left.append(line)
+                else:
+                    right.append(line)
+        ordered.extend(left)
+        ordered.extend(right)
+        index = end
+    gutter = sum(gutter_hits) / len(gutter_hits) if gutter_hits else None
+    return ordered, gutter
+
+
+def _inside_band(splits: list[float | None], index: int) -> bool:
+    """One ordinary row between side-by-side rows still belongs to the block."""
+    if splits[index] is not None or index + 1 >= len(splits):
+        return False
+    return splits[index + 1] is not None and index > 0 and splits[index - 1] is not None
+
+
+def _row_split(row: list[TextLine], width: float) -> float | None:
+    """The gap between a long left line and the text beside it, if there is one."""
+    if len(row) < 2 or width <= 0:
+        return None
+    ordered = sorted(row, key=lambda item: item.bbox[0])
+    best: float | None = None
+    for previous, nxt in zip(ordered, ordered[1:]):
+        gap = nxt.bbox[0] - previous.bbox[2]
+        left_span = previous.bbox[2] - previous.bbox[0]
+        if gap < 28 or left_span < 90:
+            continue
+        if previous.bbox[0] > width * 0.35 or nxt.bbox[0] < width * 0.4:
+            continue
+        cut = (previous.bbox[2] + nxt.bbox[0]) / 2
+        best = cut
+    return best
+
+
 def _column_gutter(rows: list[list[TextLine]], width: float) -> float | None:
     """The gap between two text columns, or None on a single-column page."""
     if width <= 0:
         return None
     left_edges: list[float] = []
+    left_x0: list[float] = []
     right_edges: list[float] = []
     for row in rows:
         if len(row) != 1:
@@ -525,15 +801,32 @@ def _column_gutter(rows: list[list[TextLine]], width: float) -> float | None:
             continue
         if x0 < width * 0.2 and x1 < width * 0.56:
             left_edges.append(x1)
+            left_x0.append(x0)
         elif x0 > width * 0.42:
             right_edges.append(x0)
     if len(left_edges) < 2 or len(right_edges) < 2:
+        return None
+    # Equation fragments sit at many x positions. A real column shares one edge.
+    if not _aligned_edge(left_x0) or not _aligned_edge(right_edges):
         return None
     left_edge = _quantile(left_edges, 0.8)
     right_edge = _quantile(right_edges, 0.2)
     if right_edge < left_edge + 12:
         return None
     return (left_edge + right_edge) / 2
+
+
+def _aligned_edge(values: list[float]) -> bool:
+    """True when the line starts share one column edge."""
+    if len(values) < 2:
+        return False
+    ordered = sorted(values)
+    median = ordered[len(ordered) // 2]
+    tolerance = 36.0
+    close = sum(1 for value in ordered if abs(value - median) <= tolerance)
+    if len(values) >= 6:
+        return close / len(values) >= 0.65
+    return close == len(values) and ordered[-1] - ordered[0] <= tolerance
 
 
 def _quantile(values: list[float], fraction: float) -> float:

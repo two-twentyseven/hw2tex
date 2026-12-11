@@ -82,8 +82,22 @@ _COURSE_CODE = re.compile(
     r"^(?:course\s*:\s*)?((?:math|stat|stats|cse|ece|physics|chemistry)\s+\d+\w*)$",
     re.I,
 )
-_DUE = re.compile(r"^due\s*:\s*(.+)$", re.I)
+_DUE = re.compile(r"^due\b\s*:?\s*(.+)$", re.I)
 _TITLE = re.compile(r"^(?:title\s*:\s*)?(homework\b.*)$", re.I)
+_COURSE_LINE = re.compile(
+    r"^((?:math|stat|stats|cse|ece|physics|chemistry)\s+\d+\w*(?:\s*,.+)?)$",
+    re.I,
+)
+_TITLE_COURSE = re.compile(
+    r"^(homework\s+#?\s*\d+)\s*,\s*((?:math|stat|stats)\s+.+)$",
+    re.I,
+)
+_TITLE_DUE = re.compile(r",?\s*\bdue\b\s*:?\s*(.+)$", re.I)
+_COURSE_HW = re.compile(
+    r"^((?:math|stat|stats|cse|ece)\s+\d+\w*)\s*:\s*(homework\b.*)$",
+    re.I,
+)
+_TURN_IN = re.compile(r"^turn in\b.*\bby\s+(.+)$", re.I)
 _PROSE_SKIP = re.compile(r"^(?:write up|name\s*:|id\s*:|student\s*:)", re.I)
 
 
@@ -107,14 +121,23 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
         line = " ".join(raw_line.split())
         if not line:
             continue
+        headed = _COURSE_HW.match(line)
+        if headed:
+            if not course:
+                course = headed.group(1).strip()
+            title, course, due = _take_title(headed.group(2).strip(), title, course, due)
+            active_local = None
+            active_note = False
+            active_context = None
+            continue
         meta = _metadata(line)
         if meta is not None:
             kind, value = meta
             if kind == "course" and value:
                 course = value
             elif kind == "title" and value:
-                title = value
-            elif kind == "due":
+                title, course, due = _take_title(value, title, course, due)
+            elif kind == "due" and value:
                 due = value
             active_local = None
             active_note = False
@@ -189,6 +212,31 @@ def parse_refs(text: str, config: BookConfig | None = None) -> ParseResult:
     return ParseResult(refs, unresolved, local_bodies, course, title, due, tuple(notes), contexts)
 
 
+def _take_title(
+    value: str,
+    title: str | None,
+    course: str | None,
+    due: str | None,
+) -> tuple[str | None, str | None, str | None]:
+    """Keep the numbered homework line. A later "continues on next page" is a footer."""
+    text = value.strip()
+    if re.search(r"\bcontinues?\b", text, re.I):
+        return title or text, course, due
+    paired = _TITLE_COURSE.match(text)
+    if paired:
+        text = paired.group(1).strip()
+        if not course:
+            course = paired.group(2).strip()
+    due_in = _TITLE_DUE.search(text)
+    if due_in:
+        if not due:
+            due = due_in.group(1).strip()
+        text = text[: due_in.start()].strip(" ,")
+    if title and re.search(r"\d", title) and text:
+        return title, course, due
+    return text or title, course, due
+
+
 def _is_toplevel(line: str) -> bool:
     """A new problem header, even when the sheet puts words after the id."""
     stripped = line.rstrip(" .")
@@ -200,15 +248,18 @@ def _is_toplevel(line: str) -> bool:
 
 
 def _metadata(line: str) -> tuple[str, str] | None:
-    due = _DUE.match(line)
+    due = _DUE.match(line) or _TURN_IN.match(line)
     if due:
-        return ("due", due.group(1).strip())
+        return ("due", due.group(1).strip().rstrip("."))
     title = _TITLE.match(line)
     if title:
         return ("title", title.group(1).strip())
     code = _COURSE_CODE.match(line)
     if code:
         return ("course", code.group(1).strip())
+    headed = _COURSE_LINE.match(line)
+    if headed and not line.lower().startswith("homework"):
+        return ("course", headed.group(1).strip())
     if line.lower().startswith("course:"):
         course = _COURSE.match(line)
         if course:

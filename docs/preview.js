@@ -576,8 +576,11 @@
     if (name === "solution" || name === "sol" || name === "solution*") {
       return solutionHtml(body, meta);
     }
-    if (name === "enumerate" || name === "itemize") {
+    if (name === "enumerate" || name === "itemize" || name === "description") {
       return renderList(body, opt, name === "enumerate", meta);
+    }
+    if (name === "verbatim" || name === "lstlisting") {
+      return "<pre class=\"verbatim\">" + esc(body) + "</pre>";
     }
     if (name === "tabular" || name === "tabular*" || name === "array") {
       var spec = name === "tabular*" ? "" : (opt || "");
@@ -804,7 +807,7 @@
       if (c === "\\" && brace === 0) {
         var cmd = readCommand(src, i);
         var base = cmd.name.replace(/\*$/, "");
-        if (base === "section" || base === "subsection" || base === "subsubsection" || cmd.name === "sol") break;
+        if (base === "section" || base === "subsection" || base === "subsubsection" || cmd.name === "sol" || cmd.name === "hrule" || cmd.name === "textbf") break;
         if (cmd.name === "end") {
           var group = readGroup(src, skipSpace(src, cmd.end));
           if (group && (group.body === "document" || group.body === "solution")) break;
@@ -996,6 +999,10 @@
       this.takeOptional();
       var vspace = this.takeGroup();
       this.pushBlock('<div class="space" style="height:' + cssLen(vspace || "1em") + '"></div>');
+      return;
+    }
+    if (name === "hrule") {
+      this.pushBlock('<hr class="texrule heavy">');
       return;
     }
     if (name === "rule") {

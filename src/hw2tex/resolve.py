@@ -252,6 +252,18 @@ def _extra_sheet_context(book: str, context: str) -> str:
                 continue
         elif not re.search(r"\d", piece):
             continue
+        # A copied table cell ("X1", "Red", "0") is already in the book statement.
+        tokens = piece.split()
+        folded = book.replace("−", "-").replace("–", "-").replace("—", "-")
+        if len(tokens) <= 3 and len(piece) <= 24 and all(
+            re.search(
+                rf"(?<!\w){re.escape(token.replace('−', '-').replace('–', '-').replace('—', '-'))}(?!\w)",
+                folded,
+                re.I,
+            )
+            for token in tokens
+        ):
+            continue
         kept.append(piece)
     return "\n".join(kept)
 
@@ -363,9 +375,11 @@ def _take_companions(
         return
     for role in ("figure", "table"):
         hits = list(index.with_role(role, obj.numbers))
-        if not hits:
+        # Question 11.3.1 is not Table 11.3.1. A companion shares the page.
+        nearby = [hit for hit in hits if abs(hit.page - obj.page) <= 2]
+        if not nearby:
             continue
-        best = max(hits, key=lambda item: (len(item.text), len(item.graphics)))
+        best = max(nearby, key=lambda item: (len(item.text), len(item.graphics)))
         _take(best, visited, attachments, seen_graphics)
 
 
@@ -604,10 +618,12 @@ def _low_confidence(text: str) -> bool:
 _LABEL_HEAD = re.compile(
     r"^(?:"
     r"(?:Review\s+Exercise|Section\s+Exercise|Conceptual\s+Exercise|Try\s*It|"
-    r"Example|Exercise|Question|Problem)\s+\d+(?:\.\d+)*"
+    r"Example|Exercise|Question|Problem)\s+\d+(?:\.\d+)*\s*[.◦∘°]?"
     r"|"
-    r"\d+\.\d+\.\d+"
-    r")\.?(?=\s|$)\s*",
+    r"\d+\.\d+\.\d+\.?"
+    r"|"
+    r"\d+\.(?=\s+[A-Z])"
+    r")\s*",
     re.I,
 )
 _MARKED_TOKEN = re.compile(r"marked\s+(token-[a-z0-9-]+)", re.I)
@@ -659,7 +675,7 @@ def missing_statement(body: str, attachments: list[Attachment] | tuple[Attachmen
         gaps.append("sample")
     elif re.search(r"\btables?\b", low) and not cells_any:
         gaps.append("table")
-    if re.search(r"\bfigures?\b", low) and not figure:
+    if re.search(r"\bfigures?\s+\d|\b(?:in|see)\s+(?:the\s+)?figures?\b", low) and not figure:
         gaps.append("figure")
     if re.search(r"\bmatchings?\b", low) and not (cells_any or figure):
         # A graph-theory matching is the problem itself. A matching that is
@@ -693,9 +709,18 @@ def missing_statement(body: str, attachments: list[Attachment] | tuple[Attachmen
 def problem_prose(body: str) -> str:
     """Drop leading copies of the problem label. Keep the statement and its rows."""
     rest, count = _peel_leading(body)
-    if count == 0:
-        return body
-    return rest
+    text = rest if count else body
+    text = re.sub(r"^[◦∘°.\s]+", "", text)
+    text = re.sub(
+        r"\(([a-z])\)\s*[|∣│]\s*",
+        lambda match: f"\n({match.group(1)}) ",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(r"(?m)^\s*\|\s*", "", text)
+    text = re.sub(r"\bDRAFT\b", "", text)
+    text = re.sub(r"(?<=[.!?])\s+\d{1,3}\s*$", "", text.strip())
+    return text.strip()
 
 
 def _peel_leading(body: str) -> tuple[str, int]:

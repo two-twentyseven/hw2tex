@@ -14,36 +14,28 @@
 \renewcommand{\arraystretch}{1.1}
 \newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}
 
-\title{Homework 7, Math 181B fall 2026\\ Course}
+\title{Homework 7\\ Math 181B fall 2026}
 \author{Your Name}
-\date{Due date}
+\date{Due by midnight on Wednesday, November 25}
 
 \begin{document}
 \maketitle
 
-\noindent Relevant sections in textbook by Larsen and Marx: 14.3, 11.2.
+\noindent Relevant sections in textbook by Larsen and Marx: 14.3, 11.2.\\
 Relevant lecture notes: Lecture 18, Lecture 19, Lecture 20, and Lecture 22.
 
 %--------------------------------------------------
 % SOURCE: Textbook p. 657, Section 14.3, Problem 6
 \section*{Problem 1 (14.3.6)}
-658 Chapter 14 Nonparametric Statistics 14.3.6. Do a Wilcoxon signed rank test on the hemoglobin data summarized in Case Study 13.3.1. Let $\alpha$ be 0.05.
-Compare your conclusion with the outcome of the sign test done in Question 14.2.11.
-
-\begin{center}
-\includegraphics[width=\linewidth]{figures/figure-14-2-1.png}
-
-{\small Figure 14.2.1.}
-Figure 14.2.1 USING THE SIGN TEST FOR PAIRED DATA Suppose a set of paired data---(x1, y1), (x2, y2), . . . , (xb, yb)---has been collected, and the within-pair
-differences---di = xi -yi i = 1, 2, . . . , b---have been calculated (recall
-\end{center}
+Do a Wilcoxon signed rank test on the hemoglobin data summarized in Case Study 13.3.1. Let $\alpha$ be 0.05. Compare your conclusion with the outcome of the
+sign test done in Question 14.2.11.
 
 \noindent\textit{Case 13.3.1.} CASE STUDY 13.3.1 Prior to the 1968 appearance of Kenneth Cooper's book entitled Aerobics, the word did not appear in Webster's Dictionary. Now the term is
-commonly un- derstood to refer to sustained exercises intended to strengthen the heart and lungs. The actual benefits of such physical activities, as well as
+commonly understood to refer to sustained exercises intended to strengthen the heart and lungs. The actual benefits of such physical activities, as well as
 their possible detrimental effects, have spawned a great deal of research in human physiology as it relates to exercise. One such study (79) concerned changes
 in the blood, specifically in hemoglobin levels before and after a prolonged brisk walk. Hemoglobin helps red blood cells transport oxygen to tissues and then
 remove carbon dioxide. Given the stress that exercise places on the need for that particular exchange, it is not unreasonable to suspect that aerobics might
-alter the blood's hemoglobin levels. Ten athletes had their hemoglobin levels measured (in g/dl) prior to em- barking on a six-kilometer walk. After they
+alter the blood's hemoglobin levels. Ten athletes had their hemoglobin levels measured (in g/dl) prior to embarking on a six-kilometer walk. After they
 finished, their levels were measured again (see Table 13.3.1). Set up and test an appropriate H0 and H1. If $\mu$X and $\mu$Y denote the true average hemoglobin
 levels before and after walking, respectively, and if $\mu$D = $\mu$X -$\mu$Y, then the hypotheses to be tested are H0: $\mu$D = 0 versus H1: $\mu$D ̸ = 0 Let
 0.05 be the level of significance. From Table 13.3.1,
@@ -52,12 +44,11 @@ di = 4.7 | and | d2 | i = 8.17
 i=1 | i=1
 
 \begin{center}
-\tabtitle{Table 13.3.1. Section 13.3 The Paired t Test 631 Since n = 10, the critical values for the test statistic will be the 2.5th and 97.5th percentiles of the Student t distribution with 9 degrees of freedom: $\pm$t.025,9 = $\pm$2.2622. The appropriate decision rule from Theorem 13.3.1, then, is ⎧ ⎨ | $\leq$-2.2622 d sD/ | 10 | ⎩ $\geq$ 2.2622 In this case the t ratio is 0.47 $\sqrt{}$ | $\sqrt{}$ | = 1.827 0.662/ | 10 and our conclusion is to fail to reject H0: The difference between d(= 0.47) and the H0 value for $\mu$D(= 0) is not statistically significant. Therefore, d = 1 10(4.7) = 0.47 and s2 | D = 10(8.17) -(4.7)2 | = 0.662 10(9)}
-\begin{tabular}{lccc}
+\tabtitle{Table 13.3.1}
+\begin{tabular}{cccc}
 \toprule
-Reject H0: $\mu$D = 0 if & $\sqrt{}$ & is either & or\\
-\midrule
 Subject & Before Walk, xi & After Walk, yi & di = xi -yi\\
+\midrule
 A & 14.6 & 13.8 & 0.8\\
 B & 17.3 & 15.4 & 1.9\\
 C & 10.9 & 11.3 & -0.4\\
@@ -72,108 +63,8 @@ J & 16.2 & 15.0 & 1.2\\
 \end{tabular}
 \end{center}
 
-\noindent\textit{Question 14.2.11.} Section 14.3 Wilcoxon Tests 645 14.2.11. Use a small-sample sign test to analyze the aer- obics data given in Case Study 13.3.1. Use the binominal distribution
-displayed in Question 14.2.1. Let $\alpha$ = 0.05. Does your conclusion agree with the inference drawn from the paired t test?
-
-\noindent\textit{Theorem 4.6.2.} , and  2
-
-\noindent\textit{Question 14.2.1.} 14.2.1. Recall the data in Question 8.2.9 giving the sizes of ten gorilla groups studied in the Congo. Is it believ- able that the true median size, $\mu$˜ , of
-all such groups is 9? Answer the question by finding the P-value associated with the null hypothesis H0: $\mu$˜ = 9. Assume that H1 is two-sided. (Note:
-Tabulated below is the binomial pdf for the case where n = 10 and p = 1 | 2.) Probability Density Function Binomial with n = 10 and p = 0.5 x P( X = x )
-0 | 0.000977
-1 | 0.009766
-2 | 0.043945
-3 | 0.117188
-4 | 0.205078
-5 | 0.246094
-6 | 0.205078
-7 | 0.117188
-8 | 0.043945
-9 | 0.009766
-10 | 0.000977
-
-\begin{center}
-\tabtitle{Table 14.2.1. Section 14.2 The Sign Test 641 Let $\mu$˜ denote the median synovial fluid pH for adults suffering from arthritis. Testing versus H1: $\mu$˜ ̸ = 7.39 then becomes a way of quantifying the potential usefulness of synovial fluid pH as a way of diagnosing arthritis. By inspection, a total of k = 4 of the n = 43 yi's exceed $\mu$˜ 0 = 7.39. Let $\alpha$ = 0.01. The test statistic is  | = -5.34 43/4 which lies well past the left-tail critical value (= -z$\alpha$/2 = -z0.005 = -2.58). It follows that H0: $\mu$˜ = 7.39 should be rejected, a conclusion suggesting that arthritis be added to the list of ailments that can be detected by the pH of a person's synovial fluid. If n < 10, the decision rules given in Theorem 14.2.1 for testing H0: $\mu$˜ = $\mu$˜ 0 are inappropriate because the normal approximation is not entirely adequate. Instead, decision rules need to be determined using the exact binomial distribution. FF | 7.28 ∗Exceeds 7.39.}
-\begin{tabular}{cccc}
-\toprule
-H0: & $\mu$˜ & = & 7.39\\
-\midrule
-z & = & 4 & -43/2\\
-A & SMALL-SAMPLE & SIGN & TEST\\
-Subject & Synovial Fluid pH & Subject & Synovial Fluid pH\\
-HW & 7.02 & BG & 7.34\\
-AD & 7.35 & GL & 7.22\\
-TK & 7.32 & BP & 7.32\\
-EP & 7.33 & NK & 7.40∗\\
-AF & 7.15 & LL & 6.99\\
-LW & 7.26 & KC & 7.10\\
-LT & 7.25 & FA & 7.30\\
-DR & 7.35 & ML & 7.21\\
-VU & 7.38 & CK & 7.33\\
-SP & 7.20 & LW & 7.28\\
-MM & 7.31 & ES & 7.35\\
-DF & 7.24 & DD & 7.24\\
-LM & 7.34 & SL & 7.36\\
-AW & 7.32 & RM & 7.09\\
-BB & 7.34 & AL & 7.32\\
-TL & 7.14 & BV & 6.95\\
-PM & 7.20 & WR & 7.35\\
-JG & 7.41∗ & HT & 7.36\\
-DH & 7.77∗ & ND & 6.60\\
-ER & 7.12 & SJ & 7.29\\
-DP & 7.45∗ & BA & 7.31\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\noindent\textit{Question 8.2.9.} 446 Chapter 8 Types of Data: A Brief Overview 8.2.9. Gorillas are not the solitary creatures that they are often made out to be: They live in groups whose
-average size is about 16, which usually includes three adult males, six adult females, and seven ``youngsters.'' Listed below are the sizes of ten groups of
-mountain gorillas observed in the volcanic highlands of the Albert National Park in the Congo (166).
-Group | No. of Gorillas
-1 | 8
-2 | 19
-3 | 5
-4 | 24
-5 | 11
-6 | 20
-7 | 18
-8 | 21
-9 | 27
-10 | 16
-
-\begin{center}
-\tabtitle{Table 8.2.9. Section 8.2 Classifying Data 443 3 ($\mu$g/ml) DRS-FTIR | Standard Method White wine 1 | 112.9 | 115.1 White wine 2 | 123.1 | 125.6 Red wine 1 | 135.2 | 132.4 Red wine 2 | 140.2 | 143.7 Data Model ID The measurements here are quantitative and similar, and ``Measured Concentration'' is an obvious factor having DRS-FTIR and Standard Method as its two levels. Is ``Type of Wine'' a second factor? No. The fact that the wines are labelled so menters had no interest in any particular one. The wines are simply serving as four different experimental environments in which to compare the SO2- | concentrations 3 measured by the two factor levels. The two data points in each row, therefore, repre- sent dependent samples, so Table 8.2.9 qualifies as a set of Paired data or Randomized block data (following the discussion on p. 440). It should be noted that the objective of this experiment is a bit atypical. Usually best outcome would be a test statistic with a value close to 0 and a P value close to 1. Example | Selective logging refers to practices designed to remove lumber from heavily wooded 8.2.2 | areas in ways that are commercially viable and not harmful to the area's ecosystem. Monitoring the environmental impact of any such attempts typically reduces to keep- ing a close watch on the avian and mammalian populations. ing two distinct habitats comprised the region to be surveyed. Four of the eight were ``primary'' sites, that is, forested areas that had never been logged; the other four had been selectively logged six years earlier. Two of the four primary sites and two of the four logged sites were higher elevation, ridge-top environments. The remaining two primary sites and two logged sites were lower-elevation, river-side environments. eight different tracts. (Note: Contrary to expectations, the total number of butter- fly species observed in the logged sites was greater than the total number seen in the primary sites. That difference might imply that thinning the forest canopy actu- ally improved the habitat from the butterflies' perspective. It might also suggest, of}
-\begin{tabular}{cccccccccccccc}
-\toprule
-generically & (for & example, & White & wine & 1 & and & Red & wine & 2) & implies & that & the & experi-\\
-\midrule
-in & a & Paired & Data & experiment & the & researchers & are & trying & to & reject & the & null & hypothesis\\
-that & the & standard & procedure & and & the & new & procedure & are & the & same & and & show, & instead,\\
-that & the & new & procedure & is & somehow & better. & Here, & the & researchers & are & hoping & that & H0\\
-is & not & rejected. & They & want & the & two & measured & concentrations & to & be & the & same. & Their\\
-A & recent & study & in & a & Borneo & rainforest & (213) & modified & that & basic & strategy & by & fo-\\
-cussing & on & butterflies & rather & than & vertebrates. & A & total & of & eight & tracts & of & land & represent-\\
-Shown & in & Table & 8.2.10 & are & the & numbers & of & species & of & butterflies & identified & in & the\\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{center}
-\tabtitle{Table 14.3.6. 656 Chapter 14 Nonparametric Statistics Section 14.3 Wilcoxon Tests 655 times (which was true for the faculty included in Table 14.3.6), experience has shown that trends in future attempts are not what tend to happen---instead, ratings go up and down, seemingly at random. TESTING H0 : $\mu$X = $\mu$Y (THE WILCOXON RANK SUM TEST) Another redefinition of the statistic w =  rizi allows ranks to be used as a way of i testing the two-sample hypothesis, H0: $\mu$X = $\mu$Y, where $\mu$X and $\mu$Y are the means of two continuous distributions, fX(x) and fY(y). It will be assumed that fX(x) and fY(y) have the same shape and the same standard deviation, but they may differ with respect to location---that is, Y = X -c, for some constant c. When those restrictions are met, the Wilcoxon rank sum test can appropriately be used as a nonparametric alternative to the pooled two-sample t test. Let x1, x2, . . . , xn and yn+1, yn+2, . . . , yn+m be two independent random samples of sizes n and m from fX(x) and fY(y), respectively. Define ri to be the rank of the ith observation in the combined sample (so ri ranges from 1 for the smallest observation to n + m for the largest observation). Let 1 if the ith observation came from fX(x) n+m i=1 Here, w′ denotes the sum of the ranks in the combined sample of the n observations coming from fX(x). Clearly, w′ is capable of distinguishing between H0 and H1. If, for example, fX(x) has shifted to the right of fY(y), the sum of the ranks of the x observations would tend to be larger than if fX(x) and fY(y) had the same location. For small values of n and m, critical values for w′ have been tabulated [see, for example, (89)]. When n and m both exceed 10, a normal approximation can be used. possible shift in location. Let ri denote the rank of the ith observation in the com- bined sample (where the smallest observation is assigned a rank of 1 and the largest observation a rank of n + m). Let n+m i=1 where zi is 1 if the ith observation comes from fX(x) and 0, otherwise. Then E(W ′) = n(n + m + 1) 2 Var(W ′) = nm(n + m + 1) 12 and W ′ -n(n + m + 1)/2  nm(n + m + 1)/12 has approximately a standard normal pdf if n > 10 and m > 10. attempts to teach the same course, then the differences xi -yi would be biased by a time effect. However, when instructors have already taught a course several}
-\begin{tabular}{cc}
-\toprule
-zi & =\\
-\midrule
-0 & if the ith observation came from fY(y)\\
-and & define\\
-w′ = & rizi\\
-Theorem & Let x1, x2, . . . , xn and yn+1, yn+2, . . . , yn+m be two independent random samples\\
-14.3.4 & from fX(x) and fY(y), respectively, where the two pdfs are the same except for a\\
-w′ = & rizi\\
-Proof & See (109).\\
-\bottomrule
-\end{tabular}
-\end{center}
+\noindent\textit{Question 14.2.11.} From Table 13.3.1, the number of pairs where xi > yi is 7. The P-value for this test is P(U $\geq$ 7) + P(U $\leq$ 3) = 2(0.17186) = 0.343752. Since the P-value
+exceeds $\alpha$ = 0.05, do not reject the null hypothesis, which is the conclusion of Case Study 13.3.1. Section 14.3
 
 \begin{solution}
 
@@ -183,17 +74,16 @@ Proof & See (109).\\
 % SOURCE: Textbook p. 658, Section 14.3, Problem 10
 \section*{Problem 2 (14.3.10)}
 Use a large-sample Wilcoxon rank sum test to analyze the alpha wave data summarized in Table 9.3.1. Let $\alpha$ = 0.05.
-. We can only use normal ap-
-proximation to do the Wilcoxon rank sum test even if it is the case m = n = 10.
+. We can only use normal approximation to do the Wilcoxon rank sum test even if it is the case m = n = 10.
 
 \begin{center}
 \includegraphics[width=\linewidth]{figures/table-9-3-1.png}
 
-{\small Table crop.}
+{\small Figure 9.3.1.}
 \end{center}
 
 \begin{center}
-\tabtitle{Table 9.3.1. 11 10 Alpha-wave frequency (cps) Solitary 0}
+\tabtitle{Table 9.3.1}
 \begin{tabular}{cc}
 \toprule
 Nonconﬁned, xi & Solitary Conﬁnement, yi\\
@@ -208,12 +98,9 @@ Nonconﬁned, xi & Solitary Conﬁnement, yi\\
 11.1 & 9.5\\
 11.2 & 9.0\\
 10.4 & 10.9\\
-9 & Nonconfined\\
 \bottomrule
 \end{tabular}
 \end{center}
-
-\noindent\textit{Theorem 4.6.2.} , and  2
 
 \begin{solution}
 
@@ -222,15 +109,13 @@ Nonconﬁned, xi & Solitary Conﬁnement, yi\\
 %--------------------------------------------------
 % SOURCE: Textbook p. 531, Section 11.2, Problem 16
 \section*{Problem 3 (11.2.16)}
-Section 11.2 The Method of Least Squares 531
+Given | a | set | of | n | linearly | related | points, (x1, y1), (x2, y2), . . . , and (xn, yn), use the least squares criterion to find formulas for NONLINEAR
+MODELS
 
 \begin{enumerate}
 \item[(a)] a if the slope of the xy-relationship is known to be b∗.
-\item[(b)] b if the y-intercept of the xy-relationship is known to be a∗. 11.2.16. Given | a | set | of | n | linearly | related | points, (x1, y1), (x2, y2), . . . , and
-(xn, yn), use the least squares criterion to find formulas for NONLINEAR MODELS
+\item[(b)] b if the y-intercept of the xy-relationship is known to be a∗.
 \end{enumerate}
-
-\noindent\textit{Theorem 4.6.2.} , and  2
 
 \begin{solution}
 
@@ -239,7 +124,7 @@ Section 11.2 The Method of Least Squares 531
 %--------------------------------------------------
 % SOURCE: Textbook p. 543, Section 11.2, Problem 28
 \section*{Problem 4 (11.2.28)}
-Years of experience buying and selling commer- cial real estate have convinced many investors that the value of land zoned for business
+Years of experience buying and selling commercial real estate have convinced many investors that the value of land zoned for business
 
 \begin{enumerate}
 \item[(y)] is inversely related to its distance
@@ -263,8 +148,6 @@ E4 & 10.00 & 3.5\\
 \end{center}
 . (Note: 1 mile = 5280 feet)
 \end{enumerate}
-
-\noindent\textit{Theorem 4.6.2.} , and  2
 
 \begin{solution}
 

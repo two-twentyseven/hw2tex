@@ -14,7 +14,7 @@ import pymupdf as fitz
 
 from hw2tex.config import BookConfig, load_config
 from hw2tex.extract import NoTextLayerError, crop_region, read_pdf
-from hw2tex.index import index_textbook
+from hw2tex.index import document_text, index_textbook
 from hw2tex.sheet import render_sheet
 from hw2tex.models import Attachment, ResolvedProblem, TextbookIndex
 from hw2tex.refs import parse_refs
@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
             print(str(exc), file=sys.stderr)
             return 2
 
-        parsed = parse_refs(homework.text, config)
+        parsed = parse_refs(document_text(homework), config)
         resolved = resolve_refs(
             parsed.refs,
             index,
