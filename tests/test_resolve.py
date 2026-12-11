@@ -161,6 +161,132 @@ def test_period_ended_label_is_the_question_not_the_example(tmp_path) -> None:
     assert not any(obj.role == "question" and obj.numbers == ("11", "3") for obj in index.objects)
 
 
+def test_named_table_on_the_next_page_keeps_its_cells(tmp_path) -> None:
+    """A question can name a table, case study, and figure that start on the next page.
+
+    The table attachment keeps the text-layer cells. The section title is not an object.
+    """
+    import pymupdf as fitz
+
+    from hw2tex.config import BookConfig
+
+    pdf = tmp_path / "next-table.pdf"
+    document = fitz.open()
+    first = document.new_page(width=612, height=792)
+    first.insert_text(
+        (72, 80),
+        "Question 8.1. Use Table 2.2 and the data given in Case Study 4.2.1 and Figure 2.3.",
+    )
+    first.insert_text((72, 110), "token-needs-table")
+    second = document.new_page(width=612, height=792)
+    second.insert_text((72, 72), "Table 2.2")
+    second.insert_text((72, 96), "North row weights token-orchard-caption.")
+    second.insert_text((72, 130), "Tree")
+    second.insert_text((180, 130), "Grams")
+    second.insert_text((72, 150), "Alder")
+    second.insert_text((180, 150), "418")
+    second.insert_text((72, 170), "Birch")
+    second.insert_text((180, 170), "386")
+    second.insert_text((72, 210), "Case Study 4.2.1")
+    second.insert_text((72, 234), "The walk raised marker token-case-walk.")
+    second.insert_text((72, 270), "4.2 Seating charts token-section-only.")
+    second.insert_text((72, 310), "Figure 2.3")
+    second.insert_text((72, 334), "A north-row scatter marked token-figure-note.")
+    figure_box = fitz.Rect(72, 360, 210, 430)
+    second.draw_rect(figure_box, color=(0.1, 0.2, 0.4), fill=(0.4, 0.6, 0.8), width=1.2)
+    document.save(pdf)
+    document.close()
+
+    index = index_textbook(pdf, BookConfig(default_role="question"), use_cache=False)
+    item = resolve_refs(parse_refs("Question 8.1").refs, index)[0]
+    assert item.status == "resolved"
+    assert item.match is not None
+    assert "token-needs-table" in item.match.text
+    assert item.match.page == 1
+
+    tables = [attachment for attachment in item.attachments if attachment.kind == "table" and attachment.text]
+    assert len(tables) == 1
+    table = tables[0]
+    assert table.page == 2
+    assert table.numbers == ("2", "2")
+    alder = next(line for line in table.text.splitlines() if "418" in line)
+    birch = next(line for line in table.text.splitlines() if "386" in line)
+    assert "Alder" in alder and "Birch" in birch
+    assert "token-orchard-caption" in table.text
+    assert "999" not in table.text
+
+    blob = _blob(item)
+    assert "token-case-walk" in blob
+    assert "token-figure-note" in blob
+    assert "token-section-only" not in blob
+    drawing = next(attachment for attachment in item.attachments if attachment.kind == "drawing")
+    assert drawing.bbox is not None
+    assert drawing.page == 2
+    assert abs(drawing.bbox[0] - figure_box.x0) < 2
+    assert abs(drawing.bbox[1] - figure_box.y0) < 2
+    assert abs(drawing.bbox[2] - figure_box.x1) < 2
+    assert abs(drawing.bbox[3] - figure_box.y1) < 2
+
+
+def test_column_distribution_stays_with_its_question(tmp_path) -> None:
+    """A bare 11.3.1. keeps the binomial rows under it, not the question in the other column."""
+    import pymupdf as fitz
+
+    from hw2tex.config import BookConfig
+
+    pdf = tmp_path / "columns.pdf"
+    document = fitz.open()
+    page = document.new_page(width=612, height=792)
+    page.insert_text((72, 80), "11.3.1. Count token-left-question rows.")
+    page.insert_text((72, 100), "Left note token-left-note here.")
+    page.insert_text((72, 180), "0")
+    page.insert_text((130, 180), "0.125")
+    page.insert_text((72, 200), "1")
+    page.insert_text((130, 200), "0.375")
+    page.insert_text((340, 120), "11.3.2. Count token-right-question now.")
+    page.insert_text((340, 146), "Right note token-right-note here.")
+    later = document.new_page(width=612, height=792)
+    later.insert_text(
+        (72, 80),
+        "Question 8.4. Use the binomial distribution displayed in Question 11.3.1.",
+    )
+    later.insert_text((72, 110), "token-cites-distribution")
+    document.save(pdf)
+    document.close()
+
+    index = index_textbook(
+        pdf,
+        BookConfig(name="larsen", numbering="triple", default_role="question"),
+        use_cache=False,
+    )
+    question = resolve_refs(parse_refs("Question 11.3.1").refs, index)[0]
+    assert question.status == "resolved"
+    assert question.match is not None
+    assert question.match.role == "question"
+    assert question.match.numbers == ("11", "3", "1")
+    assert "token-left-question" in question.match.text
+    assert "token-right-question" not in question.match.text
+    row = next(line for line in question.match.text.splitlines() if "0.125" in line)
+    cells = [cell.strip() for cell in row.split("|")]
+    assert cells[0] == "0"
+    assert "0.125" in cells
+    assert "0.375" in question.match.text
+    assert "token-right-note" not in question.match.text
+
+    other = index.with_role("question", ("11", "3", "2"))
+    assert len(other) == 1
+    assert "0.125" not in other[0].text
+    assert "token-right-question" in other[0].text
+
+    cited = resolve_refs(parse_refs("Question 8.4").refs, index)[0]
+    assert cited.status == "resolved"
+    assert "token-cites-distribution" in cited.match.text
+    attached = _blob(cited)
+    assert "0.125" in attached and "0.375" in attached
+    assert "token-right-question" not in attached
+    assert attached.count("0.125") == 1
+
+
 def open_sheet(fixtures) -> str:
     from hw2tex.extract import read_pdf
 

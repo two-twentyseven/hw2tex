@@ -1,4 +1,9 @@
-"""Match homework refs to indexed textbook objects and attach what they name."""
+"""Match homework refs to indexed textbook objects and attach what they name.
+
+A hit is the indexed object for that role and exact number tuple. Named
+tables, case studies, figures, and theorems are read back from ``index.lookup``
+and ``index.named``. A citation does not scan the book.
+"""
 
 from __future__ import annotations
 
@@ -28,6 +33,7 @@ _MENTIONS: tuple[tuple[str, re.Pattern[str], str | None], ...] = (
     ("tryit", re.compile(r"\bTry\s*It\s+(\d+(?:\.\d+)*)", re.I), None),
     ("example", re.compile(r"\bExample\s+(\d+(?:\.\d+)*)", re.I), None),
     ("exercise", re.compile(r"(?<!Review\s)(?<!Section\s)\bExercise\s+(\d+(?:\.\d+)*)", re.I), None),
+    ("case", re.compile(r"\bCase\s+Study\s+(\d+(?:\.\d+)*)", re.I), None),
     ("question", re.compile(r"\bQuestion\s+(\d+(?:\.\d+)*)", re.I), None),
     ("problem", re.compile(r"\bProblem\s+(\d+(?:\.\d+)*)", re.I), None),
     ("theorem", re.compile(r"\bTheorem\s+(\d+(?:\.\d+)*)", re.I), None),
@@ -36,6 +42,23 @@ _MENTIONS: tuple[tuple[str, re.Pattern[str], str | None], ...] = (
     ("corollary", re.compile(r"\bCorollary\s+(\d+(?:\.\d+)*)", re.I), None),
     ("figure", re.compile(r"\bFigure\s+(\d+(?:\.\d+)*)", re.I), None),
     ("table", re.compile(r"\bTable\s+(\d+(?:\.\d+)*)", re.I), None),
+)
+
+# Roles a bare number may land on. An example is never chosen for a bare number.
+_LOOKUP_ROLES = (
+    "question",
+    "exercise",
+    "problem",
+    "example",
+    "tryit",
+    "conceptual",
+    "theorem",
+    "lemma",
+    "definition",
+    "corollary",
+    "figure",
+    "table",
+    "case",
 )
 
 _ATTACH_ROLES = {
@@ -50,6 +73,7 @@ _ATTACH_ROLES = {
     "problem",
     "example",
     "tryit",
+    "case",
 }
 
 
@@ -132,22 +156,19 @@ def _select(
         return None
     roles = _ROLE_PREFERENCE.get(ref.role, ("question", "exercise", "problem"))
     variant = _variant(ref)
-    pool = [
-        obj
-        for obj in index.objects
-        if obj.numbers == key and _page_ok(ref, obj) and _variant_ok(ref, obj, variant)
-    ]
     for role in roles:
-        hits = [obj for obj in pool if obj.role == role]
-        if hits:
-            return hits[0]
+        for obj in index.with_role(role, key):
+            if _page_ok(ref, obj) and _variant_ok(ref, obj, variant):
+                return obj
     return None
 
 
 def _near(index: TextbookIndex, key: tuple[str, ...]) -> list[IndexedObject]:
     if not key:
         return []
-    hits = [obj for obj in index.objects if obj.numbers == key]
+    hits: list[IndexedObject] = []
+    for role in _LOOKUP_ROLES:
+        hits.extend(index.with_role(role, key))
     return sorted(hits, key=lambda obj: (obj.role, obj.page, obj.name or "", obj.text))
 
 
@@ -186,8 +207,9 @@ def _page_ok(ref: ProblemRef, obj: IndexedObject) -> bool:
 
 
 def _attach(root: IndexedObject, index: TextbookIndex) -> list[Attachment]:
-    """Attach named objects once, then in-region graphics. Cycles stop."""
+    """Attach each named object once, then its figure box. Cycles stop."""
     attachments: list[Attachment] = []
+    seen_graphics: set[tuple[str, int, tuple[float, float, float, float]]] = set()
     visited = {_identity(root)}
     queue = [root.text]
     while queue:
@@ -198,6 +220,7 @@ def _attach(root: IndexedObject, index: TextbookIndex) -> list[Attachment]:
                 continue
             visited.add(ident)
             attachments.append(_from_object(obj))
+            _append_graphics(obj, attachments, seen_graphics)
             queue.append(obj.text)
         for obj in _named_theorems(text, index):
             ident = _identity(obj)
@@ -205,16 +228,9 @@ def _attach(root: IndexedObject, index: TextbookIndex) -> list[Attachment]:
                 continue
             visited.add(ident)
             attachments.append(_from_object(obj))
+            _append_graphics(obj, attachments, seen_graphics)
             queue.append(obj.text)
-    for graphic in root.graphics:
-        attachments.append(
-            Attachment(
-                kind=graphic.kind,
-                text="",
-                page=graphic.page,
-                bbox=graphic.bbox,
-            )
-        )
+    _append_graphics(root, attachments, seen_graphics)
     return attachments
 
 
@@ -228,16 +244,12 @@ def _mentioned_objects(text: str, index: TextbookIndex) -> list[IndexedObject]:
 
 
 def _named_theorems(text: str, index: TextbookIndex) -> list[IndexedObject]:
-    named = [
-        obj
-        for obj in index.objects
-        if obj.name and obj.role in {"theorem", "lemma", "definition", "corollary"}
-    ]
-    named.sort(key=lambda obj: len(obj.name or ""), reverse=True)
+    """Named results were stored once on the index. This does not walk the book."""
+    named = getattr(index, "named", ())
     found: list[IndexedObject] = []
     for obj in named:
         name = obj.name or ""
-        if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text):
+        if name and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text):
             found.append(obj)
     return found
 
@@ -248,7 +260,7 @@ def _lookup(
     numbers: tuple[str, ...],
     variant: str | None,
 ) -> IndexedObject | None:
-    hits = [obj for obj in index.objects if obj.role == role and obj.numbers == numbers]
+    hits = index.with_role(role, numbers)
     if role == "exercise":
         if variant == "Review":
             hits = [obj for obj in hits if obj.name == "Review"]
@@ -257,6 +269,29 @@ def _lookup(
         else:
             hits = [obj for obj in hits if obj.name in (None, "", "Exercise")]
     return hits[0] if hits else None
+
+
+def _append_graphics(
+    obj: IndexedObject,
+    attachments: list[Attachment],
+    seen: set[tuple[str, int, tuple[float, float, float, float]]],
+) -> None:
+    """Keep the figure or table image box so a later step can crop it."""
+    for graphic in obj.graphics:
+        key = (graphic.kind, graphic.page, graphic.bbox)
+        if key in seen:
+            continue
+        seen.add(key)
+        numbers = obj.numbers if obj.role in {"figure", "table"} else ()
+        attachments.append(
+            Attachment(
+                kind=graphic.kind,
+                text="",
+                page=graphic.page,
+                bbox=graphic.bbox,
+                numbers=numbers,
+            )
+        )
 
 
 def _from_object(obj: IndexedObject) -> Attachment:

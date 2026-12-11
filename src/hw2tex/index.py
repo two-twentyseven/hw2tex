@@ -2,11 +2,13 @@
 
 ``index_textbook`` opens the PDF with the reader in ``hw2tex.extract``,
 keeps labeled questions, exercises, examples, theorems, lemmas, definitions,
-corollaries, figures, and tables, and ignores section headings.
+corollaries, figures, tables, and case studies, and ignores section headings.
 
 Objects are stored once. ``index.lookup[(role, numbers)]`` is that object
 list keyed by role and the exact number tuple, so a query does not scan
 the book. ``("9", "1", "1")`` and ``("9", "1", "10")`` are different keys.
+A two-column page is read down the left column, then the right, so a table
+printed under a question stays with that question.
 """
 
 from __future__ import annotations
@@ -24,7 +26,8 @@ __all__ = ["NoTextLayerError", "index_textbook"]
 
 _LABEL = re.compile(
     r"^(Review\s+Exercise|Section\s+Exercise|Conceptual\s+Exercise|Try\s*It|"
-    r"Example|Exercise|Question|Problem|Theorem|Lemma|Definition|Corollary|Figure|Table)"
+    r"Example|Exercise|Question|Problem|Theorem|Lemma|Definition|Corollary|"
+    r"Case\s+Study|Figure|Table)"
     r"\s+(\d+(?:\.\d+)*)\s*(?:\(([^)]+)\))?\s*(.*)$",
     re.I,
 )
@@ -51,7 +54,10 @@ _CONTENT_ROLES = {
     "corollary",
     "figure",
     "table",
+    "case",
 }
+_NUMBER_CELL = re.compile(r"[-−–]?\d+(?:\.\d+)?")
+_ROW_SLACK = 3.0
 
 
 def index_textbook(
@@ -84,7 +90,12 @@ def index_textbook(
 
 
 def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObject]:
-    lines: list[TextLine] = [line for page in pages for line in page.lines]
+    lines: list[TextLine] = []
+    gutters: dict[int, float | None] = {}
+    for page in pages:
+        ordered, gutter = _reading_order(page.lines, page.width)
+        lines.extend(ordered)
+        gutters[page.number] = gutter
     heights = {page.number: page.height for page in pages}
     graphics = {page.number: page.graphics for page in pages}
     kinds = [_classify(line.text, default_role) for line in lines]
@@ -110,7 +121,7 @@ def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObj
             cursor += 1
         end_line = lines[cursor] if cursor < len(lines) else None
         objects.append(
-            _object(role, numbers, name, body, end_line, graphics, heights)
+            _object(role, numbers, name, body, end_line, graphics, heights, gutters)
         )
         index = cursor
     return objects
@@ -161,6 +172,7 @@ def _normalize_role(label: str) -> tuple[str, str | None]:
         "corollary": ("corollary", None),
         "figure": ("figure", None),
         "table": ("table", None),
+        "case study": ("case", None),
     }
     return table.get(key, ("problem", None))
 
@@ -173,9 +185,10 @@ def _object(
     end_line: TextLine | None,
     graphics: dict[int, tuple[Graphic, ...]],
     heights: dict[int, float],
+    gutters: dict[int, float | None] | None = None,
 ) -> IndexedObject:
-    text = " ".join(line.text for line in body)
-    owned = _graphics_in_territory(body[0], end_line, body, graphics, heights)
+    text = _object_text(role, body)
+    owned = _graphics_in_territory(body[0], end_line, body, graphics, heights, gutters or {})
     spans = _spans(body, owned)
     bbox = spans[0].bbox if spans else body[0].bbox
     return IndexedObject(
@@ -189,6 +202,179 @@ def _object(
         spans=tuple(spans),
         graphics=tuple(owned),
     )
+
+
+def _object_text(role: str, body: list[TextLine]) -> str:
+    """Join prose with spaces. Keep a table's cells as rows, not only its caption.
+
+    Cells that share a baseline become one row. A caption that is not a grid
+    stays in the text. Missing cells are left missing.
+    """
+    if role == "table" and len(body) > 1:
+        return _table_text(body[1:])
+    return _text_keeping_grids(body)
+
+
+def _table_text(lines: list[TextLine]) -> str:
+    visual = _visual_rows(lines)
+    if len(visual) == 1 and len(visual[0]) == 1:
+        return visual[0][0].text
+    return "\n".join(_format_row(row) for row in visual)
+
+
+def _text_keeping_grids(lines: list[TextLine]) -> str:
+    """Space-join prose. A run of numeric rows stays one line per row."""
+    visual = _visual_rows(lines)
+    parts: list[str] = []
+    prose: list[str] = []
+
+    def flush() -> None:
+        if prose:
+            parts.append(" ".join(prose))
+            prose.clear()
+
+    index = 0
+    while index < len(visual):
+        run = _grid_run(visual, index)
+        if run:
+            flush()
+            parts.append("\n".join(_format_row(row) for row in run))
+            index += len(run)
+            continue
+        row = visual[index]
+        prose.append(_format_row(row) if len(row) > 1 else row[0].text)
+        index += 1
+    flush()
+    return "\n".join(parts)
+
+
+def _grid_run(rows: list[list[TextLine]], start: int) -> list[list[TextLine]]:
+    """Numeric rows, plus a header row of the same width sitting just above them."""
+    if start >= len(rows) or not _is_grid_row(rows[start]):
+        return []
+    end = start
+    while end < len(rows) and _is_grid_row(rows[end]):
+        end += 1
+    run = rows[start:end]
+    if len(run) < 2 or not any(_row_has_number(row) for row in run):
+        return []
+    return run
+
+
+def _is_grid_row(row: list[TextLine]) -> bool:
+    return len(row) >= 2
+
+
+def _row_has_number(row: list[TextLine]) -> bool:
+    return any(_NUMBER_CELL.fullmatch(line.text.strip()) for line in row)
+
+
+def _format_row(row: list[TextLine]) -> str:
+    ordered = sorted(row, key=lambda line: line.bbox[0])
+    if len(ordered) == 1:
+        return ordered[0].text
+    return " | ".join(line.text for line in ordered)
+
+
+def _visual_rows(lines: list[TextLine], gutter: float | None = None) -> list[list[TextLine]]:
+    """Cluster text-layer lines that share a baseline. Do not invent cells.
+
+    Lines on opposite sides of a column gutter stay apart, even when their
+    baselines nearly match.
+    """
+    ordered = sorted(lines, key=lambda line: ((line.bbox[1] + line.bbox[3]) / 2, line.bbox[0]))
+    rows: list[list[TextLine]] = []
+    for line in ordered:
+        center = (line.bbox[1] + line.bbox[3]) / 2
+        if rows:
+            previous = rows[-1][0]
+            previous_center = (previous.bbox[1] + previous.bbox[3]) / 2
+            same_band = abs(center - previous_center) <= _ROW_SLACK and line.page == previous.page
+            if gutter is not None and not _same_column(line.bbox, previous.bbox, gutter):
+                same_band = False
+            if same_band:
+                rows[-1].append(line)
+                continue
+        rows.append([line])
+    return rows
+
+
+def _reading_order(lines: tuple[TextLine, ...] | list[TextLine], width: float) -> tuple[list[TextLine], float | None]:
+    """Left column, then right column. A row that crosses the gutter stays put."""
+    if not lines:
+        return [], None
+    pending = list(lines)
+    gutter = _column_gutter([[line] for line in pending], width)
+    rows = _visual_rows(pending, gutter)
+    if gutter is None:
+        return [line for row in rows for line in sorted(row, key=lambda item: item.bbox[0])], None
+    ordered: list[TextLine] = []
+    pending_left: list[list[TextLine]] = []
+    pending_right: list[list[TextLine]] = []
+
+    def flush() -> None:
+        for row in pending_left:
+            ordered.extend(sorted(row, key=lambda item: item.bbox[0]))
+        for row in pending_right:
+            ordered.extend(sorted(row, key=lambda item: item.bbox[0]))
+        pending_left.clear()
+        pending_right.clear()
+
+    for row in rows:
+        side = _row_side(row, gutter)
+        if side == "full":
+            flush()
+            ordered.extend(sorted(row, key=lambda item: item.bbox[0]))
+        elif side == "left":
+            pending_left.append(row)
+        else:
+            pending_right.append(row)
+    flush()
+    return ordered, gutter
+
+
+def _column_gutter(rows: list[list[TextLine]], width: float) -> float | None:
+    """The gap between two text columns, or None on a single-column page."""
+    if width <= 0:
+        return None
+    left_edges: list[float] = []
+    right_edges: list[float] = []
+    for row in rows:
+        if len(row) != 1:
+            continue
+        x0, _y0, x1, _y1 = row[0].bbox
+        span = x1 - x0
+        if span < 70:
+            continue
+        if span > width * 0.62 and x0 < width * 0.22:
+            continue
+        if x0 < width * 0.2 and x1 < width * 0.56:
+            left_edges.append(x1)
+        elif x0 > width * 0.42:
+            right_edges.append(x0)
+    if len(left_edges) < 2 or len(right_edges) < 2:
+        return None
+    left_edge = _quantile(left_edges, 0.8)
+    right_edge = _quantile(right_edges, 0.2)
+    if right_edge < left_edge + 12:
+        return None
+    return (left_edge + right_edge) / 2
+
+
+def _quantile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    index = int(round(fraction * (len(ordered) - 1)))
+    return ordered[min(len(ordered) - 1, max(0, index))]
+
+
+def _row_side(row: list[TextLine], gutter: float) -> str:
+    centers = [(line.bbox[0] + line.bbox[2]) / 2 for line in row]
+    crosses = any(line.bbox[0] < gutter - 8 and line.bbox[2] > gutter + 8 for line in row)
+    if crosses or (min(centers) <= gutter and max(centers) > gutter):
+        return "full"
+    if max(centers) <= gutter:
+        return "left"
+    return "right"
 
 
 def _spans(body: list[TextLine], graphics: list[Graphic]) -> list[Span]:
@@ -212,15 +398,17 @@ def _graphics_in_territory(
     body: list[TextLine],
     graphics: dict[int, tuple[Graphic, ...]],
     heights: dict[int, float],
+    gutters: dict[int, float | None] | None = None,
 ) -> list[Graphic]:
     last_page = max(line.page for line in body)
     end_page = end_line.page if end_line is not None else last_page
     end_page = max(end_page, last_page)
     owned: list[Graphic] = []
+    columns = gutters or {}
     for page in range(start.page, end_page + 1):
         for graphic in graphics.get(page, ()):
             center_y = (graphic.bbox[1] + graphic.bbox[3]) / 2
-            if _inside(page, center_y, start, end_line, last_page, heights):
+            if _inside(page, center_y, start, end_line, last_page, heights, graphic, columns):
                 owned.append(graphic)
     return owned
 
@@ -232,6 +420,8 @@ def _inside(
     end_line: TextLine | None,
     last_page: int,
     heights: dict[int, float],
+    graphic: Graphic | None = None,
+    gutters: dict[int, float | None] | None = None,
 ) -> bool:
     del heights
     if page < start.page:
@@ -241,9 +431,25 @@ def _inside(
         return False
     if page == start.page and center_y < start.bbox[1] - 2:
         return False
-    if end_line is not None and page == end_line.page and center_y >= end_line.bbox[1] - 0.5:
+    gutter = (gutters or {}).get(page)
+    if (
+        graphic is not None
+        and gutter is not None
+        and not _same_column(graphic.bbox, start.bbox, gutter)
+    ):
+        return False
+    end_limits_this_column = end_line is not None and page == end_line.page
+    if end_limits_this_column and gutter is not None and not _same_column(end_line.bbox, start.bbox, gutter):
+        end_limits_this_column = False
+    if end_limits_this_column and center_y >= end_line.bbox[1] - 0.5:  # type: ignore[union-attr]
         return False
     return True
+
+
+def _same_column(box: BBox, other: BBox, gutter: float) -> bool:
+    box_center = (box[0] + box[2]) / 2
+    other_center = (other[0] + other[2]) / 2
+    return (box_center <= gutter) == (other_center <= gutter)
 
 
 def _union(boxes: list[BBox]) -> BBox:
@@ -358,7 +564,14 @@ def _build_lookup(
 def _with_lookup(index: TextbookIndex) -> TextbookIndex:
     """Attach the role/number dict and point ``with_role`` at it."""
     lookup = _build_lookup(index.objects)
+    named = [
+        obj
+        for obj in index.objects
+        if obj.name and obj.role in {"theorem", "lemma", "definition", "corollary"}
+    ]
+    named.sort(key=lambda obj: len(obj.name or ""), reverse=True)
     index.lookup = lookup  # type: ignore[attr-defined]
+    index.named = tuple(named)  # type: ignore[attr-defined]
 
     def with_role(role: str, numbers: tuple[str, ...]) -> list[IndexedObject]:
         return list(lookup.get(_label_key(role, numbers), ()))
