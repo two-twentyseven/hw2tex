@@ -6,7 +6,7 @@ from pathlib import Path
 
 from hw2tex.cli import main
 from hw2tex.latex import escape_latex, render_latex
-from hw2tex.models import ProblemRef, ResolvedProblem
+from hw2tex.models import Attachment, IndexedObject, ParseResult, ProblemRef, ResolvedProblem
 
 
 def test_escape_specials_and_unicode() -> None:
@@ -62,3 +62,95 @@ def test_unresolved_placeholder_without_a_pdf() -> None:
     text = render_latex([item])
     assert "% UNRESOLVED: 9.1.2" in text
     assert r"\textbf{[Problem not found]}" in text
+
+
+def test_overleaf_sheet_matches_golden_layout() -> None:
+    """The hand-edited sheet stays byte-stable: title, crops, callouts, solution."""
+    first = _layout_document()
+    second = _layout_document()
+    assert first == second
+    golden = Path(__file__).parent.joinpath("golden", "main.tex").read_text(encoding="utf-8")
+    assert first == golden
+    assert r"\fancyhead[R]{Homework 2}" in first
+    assert r"Name: \underline{\hspace{4cm}}" in first
+    assert r"\includegraphics[width=\linewidth]{figures/p3-2-5.png}" in first
+    assert r"\begin{enumerate}[label={(\alph*)}" in first
+    assert r"\item[(a)]" in first
+    assert r"\item[(b)]" in first
+    assert "Referenced theorem 2.1" in first
+    assert "Data table 4.2" in first
+    assert "% TODO: check against figure" in first
+    assert "% SOURCE: Textbook p. 123, Section 3.2, Problem 5" in first
+    assert "NEAR_TEXT_MUST_NOT_APPEAR" not in first
+    assert "Do (a) and (b) only" in first
+
+
+def _layout_document() -> str:
+    match = IndexedObject(
+        role="exercise",
+        numbers=("3", "2", "5"),
+        name=None,
+        page=12,
+        printed_page=123,
+        text=(
+            "Compute 100% of a_b where π ≤ 2.\n"
+            "Do (a) and (b) only.\n\n"
+            "(a) Use the first bound carefully.\n"
+            "(b) Use the second bound."
+        ),
+        bbox=(0.0, 0.0, 10.0, 10.0),
+    )
+    problem = ResolvedProblem(
+        ref=ProblemRef(3, 2, 5, "exercise", ("a", "b"), 123, "Section 3.2: 5", None),
+        status="resolved",
+        match=match,
+        attachments=[
+            Attachment(
+                kind="figure",
+                text="A scatter of points named early in the book.",
+                numbers=("1", "21"),
+                image_path="figures/p3-2-5.png",
+            ),
+            Attachment(
+                kind="theorem",
+                text="SUMTOKEN closed form for the first integers.",
+                numbers=("2", "1"),
+                name="Mean",
+            ),
+            Attachment(
+                kind="table",
+                text="Ada 1\nBea 2",
+                numbers=("4", "2"),
+                image_path="figures/table-4-2.png",
+            ),
+        ],
+        near=[],
+        local_body="",
+        low_confidence=True,
+    )
+    missing = ResolvedProblem(
+        ref=ProblemRef(9, 9, 4, "problem", (), None, "Section 9.9: 4", None),
+        status="unresolved",
+        match=None,
+        attachments=[],
+        near=[
+            IndexedObject(
+                role="example",
+                numbers=("9", "9", "4"),
+                name=None,
+                page=4,
+                printed_page=4,
+                text="NEAR_TEXT_MUST_NOT_APPEAR",
+                bbox=(0.0, 0.0, 1.0, 1.0),
+            )
+        ],
+        local_body="",
+    )
+    parsed = ParseResult(
+        refs=[],
+        unresolved=["Section banana: 5"],
+        course="Synthetic Algebra",
+        title="Homework 2",
+        due="Friday",
+    )
+    return render_latex([problem, missing], parsed=parsed)
