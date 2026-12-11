@@ -51,7 +51,28 @@ _UNICODE = {
 }
 
 _LINE_PART = re.compile(r"^\s*\(([a-z])\)\s*(.*)$", re.I)
+_LINE_GROUP = re.compile(r"^\s*\(([a-z])\s*(?:--|—|-)\s*([a-z])\)\s*(.*)$", re.I)
+_LINE_LIST = re.compile(r"^\s*\(([a-z](?:\s*,\s*[a-z])+)\)\s*(.*)$", re.I)
 _INLINE_PART = re.compile(r"(?<![\w])\(([a-z])\)\s+", re.I)
+_PREFACE = re.compile(
+    r"^(?:relevant\s+(?:sections?|lecture\s+notes)\b|lecture\s+notes\s*:)",
+    re.I,
+)
+_NOTE_ITEM = re.compile(r"^(\d+\.\d+)\s*:\s*(.*)$")
+_GIVEN = re.compile(r"^\s*Given\s*:\s*(.*)$", re.I)
+_CALLOUT = re.compile(r"^(Note|Hint)\s*:\s*(.*)$", re.I)
+_SUBSCRIPT = re.compile(r"(?<![\w\\])([A-Za-z])\\_([A-Za-z0-9]+)")
+_HYPOTHESIS = re.compile(r"H\\_(\d+)\s*:")
+_BOOK_PAGE = re.compile(r"^(.+?)\s+pages?\s+\d", re.I)
+_SKIP_BOOK = {
+    "section",
+    "chapter",
+    "question",
+    "problem",
+    "exercise",
+    "example",
+    "review",
+}
 _FIGURE_KINDS = {"figure", "image", "drawing", "graphic", "plot"}
 _TABLE_KINDS = {"table", "data"}
 _NUMBER_ONLY_ROLES = {"problem", "exercise", "question"}
@@ -109,6 +130,17 @@ def _merge_math(text: str) -> str:
     return text
 
 
+def render_sheet(
+    resolved: list[ResolvedProblem] | ResolvedProblem,
+    title: str | None = None,
+    parsed: ParseResult | None = None,
+    config: object | None = None,
+) -> str:
+    """Entry used by the command line. ``config`` selects no extra wording."""
+    del config
+    return render_latex(resolved, title=title, parsed=parsed)
+
+
 def render_latex(
     resolved: list[ResolvedProblem] | ResolvedProblem,
     title: str | None = None,
@@ -116,20 +148,53 @@ def render_latex(
 ) -> str:
     """Render a complete article. The same input always yields the same bytes."""
     items = [resolved] if isinstance(resolved, ResolvedProblem) else list(resolved)
+    if _is_verstraete(items, parsed):
+        return _render_verstraete(items, title, parsed)
+    return _render_larsen(items, title, parsed)
+
+
+def _promote(text: str) -> str:
+    """Escape text, then turn TeX-able subscripts and hypotheses into math."""
+    escaped = escape_latex(text)
+    escaped = _HYPOTHESIS.sub(lambda match: rf"$H_{{{match.group(1)}}}\colon$", escaped)
+    escaped = _SUBSCRIPT.sub(
+        lambda match: f"${match.group(1)}_{{{match.group(2)}}}$",
+        escaped,
+    )
+    return _merge_math(escaped)
+
+
+def _line_text(line: str) -> str:
+    match = _CALLOUT.match(line.strip())
+    if match is None:
+        return _promote(line)
+    kind = match.group(1).capitalize()
+    rest = _promote(match.group(2).strip())
+    return rf"\noindent\emph{{{kind}:}} {rest}".rstrip()
+
+
+def _render_larsen(
+    items: list[ResolvedProblem],
+    title: str | None,
+    parsed: ParseResult | None,
+) -> str:
     course = parsed.course if parsed and parsed.course else "Course"
     heading = title or (parsed.title if parsed and parsed.title else "Homework")
     due = parsed.due if parsed and parsed.due else "Due date"
+    preface, _chapters, _trailers, _hints, pending = _sheet_notes(parsed, verstraete=False)
     lines = [
         r"\documentclass[11pt]{article}",
         r"\usepackage[margin=1in]{geometry}",
-        r"\usepackage{amsmath,amssymb}",
+        r"\usepackage{amsmath,amssymb,amsthm}",
         r"\usepackage{booktabs}",
         r"\usepackage{array}",
+        r"\usepackage{enumitem}",
         r"\usepackage{graphicx}",
         "",
-        r"\newcommand{\sol}{\medskip\noindent\textbf{Solution.} }",
-        r"\newcommand{\tabtitle}[1]{\textit{#1}\\[4pt]}",
-        r"\renewcommand{\arraystretch}{1.1}",
+        r"\newcommand{\E}{\mathbb{E}}",
+        r"\newcommand{\Var}{\operatorname{Var}}",
+        r"\newcommand{\bhat}{\hat{\beta}}",
+        r"\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}",
         "",
         r"\title{" + escape_latex(heading) + r"\\ " + escape_latex(course) + "}",
         r"\author{Your Name}",
@@ -139,16 +204,79 @@ def render_latex(
         r"\maketitle",
         "",
     ]
+    _append_preface(preface, lines)
     number = 1
     for item in items:
-        _append_problem(item, lines, number)
+        _append_larsen_problem(item, lines, number)
         number += 1
         lines.append("")
-    if parsed is not None:
-        for raw in parsed.unresolved:
-            _append_missing(raw, lines, number)
-            number += 1
-            lines.append("")
+    for raw in pending:
+        _append_missing(raw, lines, number)
+        number += 1
+        lines.append("")
+    lines.append(r"\end{document}")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _render_verstraete(
+    items: list[ResolvedProblem],
+    title: str | None,
+    parsed: ParseResult | None,
+) -> str:
+    course = parsed.course if parsed and parsed.course else "Course"
+    heading = title or (parsed.title if parsed and parsed.title else "Homework")
+    due = parsed.due if parsed and parsed.due else ""
+    listed, locals_, pulled = _split_cover(items)
+    preface, chapters, trailers, hint_blocks, pending = _sheet_notes(parsed, verstraete=True)
+    lines = [
+        r"\documentclass[11pt]{article}",
+        r"\usepackage[margin=1in]{geometry}",
+        r"\usepackage{amsmath,amssymb}",
+        r"\usepackage{enumitem}",
+    ]
+    if _needs_tables(listed + locals_ + pulled):
+        lines.extend([r"\usepackage{booktabs}", r"\usepackage{array}"])
+    if _needs_graphics(listed + locals_ + pulled):
+        lines.append(r"\usepackage{graphicx}")
+    lines.extend(
+        [
+            "",
+            r"\setlength{\parindent}{0pt}",
+            r"\setlength{\parskip}{0.5em}",
+        ]
+    )
+    if pulled:
+        lines.extend(["", r"\newcommand{\sol}{\par\medskip\noindent\textbf{Solution.} }"])
+    lines.extend(["", r"\begin{document}", ""])
+    lines.append(r"\begin{center}")
+    lines.append(r"  {\large\bfseries " + _course_line(course) + r"}\\[0.3em]")
+    lines.append(r"  {\Large\bfseries " + _homework_banner(heading, due) + "}")
+    lines.append(r"\end{center}")
+    lines.append("")
+    _append_preface(preface, lines)
+    if chapters:
+        lines.extend(_format_chapter_note(line) for line in chapters)
+    elif listed:
+        lines.extend(_chapter_lines(listed))
+    if listed or chapters:
+        if trailers:
+            lines.append(_promote(trailers[0]))
+        elif locals_:
+            lines.append(_local_trailer([item.ref.local_id or "" for item in locals_]))
+        lines.append("")
+    for item in locals_:
+        _append_cover_local(item, lines)
+        lines.append("")
+    for item in pulled:
+        _append_pulled(item, lines)
+        lines.append("")
+    for raw in pending:
+        lines.append(r"\noindent Problem not found: " + _promote(raw) + ".")
+        lines.append("")
+    _append_notes(hint_blocks, lines)
+    if lines[-1] != "":
+        lines.append("")
     lines.append(r"\end{document}")
     lines.append("")
     return "\n".join(lines)
@@ -161,7 +289,294 @@ def _date_line(due: str) -> str:
     return r"\date{" + escape_latex(text) + "}"
 
 
-def _append_problem(item: ResolvedProblem, lines: list[str], number: int) -> None:
+def _course_line(course: str) -> str:
+    text = escape_latex(course.strip() or "Course")
+    return re.sub(r"Prof\.\s*", lambda _match: "Prof.\\ ", text)
+
+
+def _homework_banner(title: str, due: str) -> str:
+    match = re.search(r"(\d+)", title or "")
+    if match:
+        left = rf"Homework \#{match.group(1)}"
+    else:
+        left = escape_latex(title or "Homework")
+    due_text = due.strip()
+    if due_text and not due_text.lower().startswith("due"):
+        due_text = f"Due {due_text}"
+    if due_text:
+        return left + ", " + escape_latex(due_text)
+    return left
+
+
+def _append_preface(preface: list[str], lines: list[str]) -> None:
+    if not preface:
+        return
+    for index, line in enumerate(preface):
+        text = _promote(line)
+        if index == 0:
+            text = r"\noindent " + text
+        if index < len(preface) - 1:
+            text += r"\\"
+        lines.append(text)
+    lines.append("")
+
+
+_CHAPTER_LINE = re.compile(r"^Chapter\s+(\d+)\s*#\s*(.*)$", re.I)
+_TRAILER = re.compile(r"^and\s+problems?\b", re.I)
+_HINT_HEADER = re.compile(r"^(?:\*+\s*)?(?:notes|hints?)\b", re.I)
+
+
+def _sheet_notes(
+    parsed: ParseResult | None,
+    verstraete: bool,
+) -> tuple[list[str], list[str], list[str], list[str], list[str]]:
+    """Split sheet notes into preface, chapter lines, trailers, hints, and real misses."""
+    preface: list[str] = []
+    chapters: list[str] = []
+    trailers: list[str] = []
+    hints: list[str] = []
+    pending: list[str] = []
+    seen: set[str] = set()
+
+    def take(raw: str, from_notes: bool) -> None:
+        text = raw.strip()
+        if not text or text in seen:
+            return
+        seen.add(text)
+        first = text.split("\n", 1)[0].strip()
+        if _PREFACE.match(first):
+            preface.append(text)
+        elif _CHAPTER_LINE.match(first):
+            chapters.append(first)
+        elif _TRAILER.match(first):
+            trailers.append(first)
+        elif verstraete and (_HINT_HEADER.match(first) or _NOTE_ITEM.match(first) or from_notes):
+            hints.append(text)
+        else:
+            pending.append(text)
+
+    if parsed is not None:
+        for block in getattr(parsed, "notes", ()) or ():
+            take(block, True)
+        for raw in parsed.unresolved:
+            take(" ".join(raw.split()), False)
+    return preface, chapters, trailers, hints, pending
+
+
+def _format_chapter_note(line: str) -> str:
+    match = _CHAPTER_LINE.match(line.strip())
+    if match is None:
+        return _promote(line)
+    shown: list[str] = []
+    for piece in match.group(2).split(","):
+        piece = piece.strip().rstrip(".")
+        if not piece:
+            continue
+        starred = "*" in piece or "∗" in piece
+        cleaned = piece.replace("*", "").replace("∗", "").strip()
+        label = escape_latex(cleaned)
+        if starred:
+            label += r"$^*$"
+        shown.append(label)
+    return rf"\textbf{{Chapter {match.group(1)} \#}} " + ", ".join(shown) + r"\\"
+
+
+def _is_verstraete(items: list[ResolvedProblem], parsed: ParseResult | None) -> bool:
+    """A 154 cover lists chapter questions. A solved sheet still prints each problem."""
+    if any((item.ref.local_id or "").startswith("H-") for item in items):
+        return True
+    course = parsed.course if parsed and parsed.course else ""
+    if re.search(r"\b154\b", course):
+        return True
+    for block in getattr(parsed, "notes", ()) or ():
+        if _CHAPTER_LINE.match(block.split("\n", 1)[0].strip()):
+            return True
+    return False
+
+
+def _split_cover(
+    items: list[ResolvedProblem],
+) -> tuple[list[ResolvedProblem], list[ResolvedProblem], list[ResolvedProblem]]:
+    listed: list[ResolvedProblem] = []
+    locals_: list[ResolvedProblem] = []
+    pulled: list[ResolvedProblem] = []
+    seen_local = False
+    for item in items:
+        if (item.ref.local_id or "").startswith("H-"):
+            seen_local = True
+            locals_.append(item)
+        elif not seen_local and _is_chapter_question(item):
+            listed.append(item)
+        else:
+            pulled.append(item)
+    return listed, locals_, pulled
+
+
+def _is_chapter_question(item: ResolvedProblem) -> bool:
+    ref = item.ref
+    return (
+        ref.local_id is None
+        and ref.chapter is not None
+        and ref.section is None
+        and ref.number is not None
+    )
+
+
+def _chapter_lines(items: list[ResolvedProblem]) -> list[str]:
+    groups: list[tuple[int, list[ResolvedProblem]]] = []
+    index: dict[int, int] = {}
+    for item in items:
+        chapter = item.ref.chapter if item.ref.chapter is not None else 0
+        if chapter not in index:
+            index[chapter] = len(groups)
+            groups.append((chapter, []))
+        groups[index[chapter]][1].append(item)
+    lines: list[str] = []
+    for chapter, group in groups:
+        labels = ", ".join(_list_label(item.ref) for item in group)
+        lines.append(rf"\textbf{{Chapter {chapter} \#}} {labels}\\")
+    return lines
+
+
+def _list_label(ref: object) -> str:
+    core = _number_core(ref)
+    parts = tuple(getattr(ref, "parts", ()) or ())
+    if parts:
+        core += "(" + ",".join(parts) + ")"
+    raw = str(getattr(ref, "raw", "") or "")
+    if "*" in raw or "∗" in raw:
+        core += r"$^*$"
+    return core
+
+
+def _local_trailer(idents: list[str]) -> str:
+    names = [ident for ident in idents if ident]
+    if len(names) == 1:
+        return f"and Problem {names[0]} below."
+    numbers: list[int] = []
+    for name in names:
+        match = re.fullmatch(r"H-(\d+)", name)
+        if match is None:
+            numbers = []
+            break
+        numbers.append(int(match.group(1)))
+    if numbers and numbers == list(range(numbers[0], numbers[-1] + 1)):
+        return f"and Problems {names[0]} through {names[-1]} below."
+    if len(names) == 2:
+        return f"and Problems {names[0]} and {names[1]} below."
+    return "and Problems " + ", ".join(names[:-1]) + f", and {names[-1]} below."
+
+
+def _append_cover_local(item: ResolvedProblem, lines: list[str]) -> None:
+    ident = item.ref.local_id or "H"
+    prose, _givens = _partition_body(item.local_body or "")
+    split = _split_subparts(prose) if prose.strip() else None
+    intro = prose
+    parts: list[tuple[str, str]] = []
+    if split is not None:
+        intro, parts = split
+    intro_lines = _prose_lines(intro, wrap=True) if intro.strip() else []
+    lines.append(r"\medskip")
+    if intro_lines:
+        lines.append(rf"\textbf{{Problem {ident}.}} {intro_lines[0]}")
+        lines.extend(intro_lines[1:])
+    else:
+        lines.append(rf"\textbf{{Problem {ident}.}}")
+    if parts:
+        lines.append(r"\begin{enumerate}[label=(\alph*), leftmargin=*]")
+        for label, part in parts:
+            lines.extend(_prefix_first(r"  \item[(" + label + ")] ", _prose_lines(part, wrap=True)))
+        lines.append(r"\end{enumerate}")
+    _append_attachments(item, lines)
+    # A cover-sheet local problem is the assignment, not a solved book question.
+
+
+def _append_pulled(item: ResolvedProblem, lines: list[str]) -> None:
+    title = f"{_role_word(item.ref)} {_number_core(item.ref)}".strip()
+    lines.append(r"\bigskip")
+    lines.append(r"\noindent\textbf{" + escape_latex(title) + ".}")
+    if item.status == "unresolved":
+        lines.append(r"\noindent Problem not found.")
+    else:
+        body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
+        prose, givens = _partition_body(body)
+        if prose.strip():
+            lines.extend(_render_body(prose, style="larsen"))
+        _append_attachments(item, lines)
+        if givens:
+            lines.extend(_render_givens(givens))
+    lines.append("")
+    lines.append(r"\sol")
+
+
+def _append_notes(notes: list[str], lines: list[str]) -> None:
+    entries = _hint_entries(notes)
+    if not entries:
+        return
+    lines.append(r"\bigskip")
+    lines.append(r"$^*\textbf{Notes:}")
+    lines.append("")
+    lines.append(r"\begin{description}[leftmargin=1.5em, style=nextline]")
+    for label, body in entries:
+        if not label:
+            lines.extend(_prefix_first(r"  ", _prose_lines(body, wrap=True)))
+            lines.append("")
+            continue
+        split = _split_subparts(body) if body else None
+        if split is not None and not split[0].strip():
+            lines.append(rf"  \item[{label}:]")
+            lines.append(r"  \begin{itemize}[leftmargin=*]")
+            for part_label, part in split[1]:
+                lines.extend(
+                    _prefix_first(r"    \item[(" + part_label + ")] ", _prose_lines(part, wrap=True))
+                )
+            lines.append(r"  \end{itemize}")
+        elif split is not None:
+            lines.extend(_prefix_first(rf"  \item[{label}:] ", _prose_lines(split[0], wrap=True)))
+            lines.append(r"  \begin{itemize}[leftmargin=*]")
+            for part_label, part in split[1]:
+                lines.extend(
+                    _prefix_first(r"    \item[(" + part_label + ")] ", _prose_lines(part, wrap=True))
+                )
+            lines.append(r"  \end{itemize}")
+        else:
+            lines.extend(_prefix_first(rf"  \item[{label}:] ", _prose_lines(body, wrap=True)))
+        lines.append("")
+    lines.append(r"\end{description}")
+
+
+def _hint_entries(blocks: list[str]) -> list[tuple[str, str]]:
+    entries: list[tuple[str, str]] = []
+    for block in blocks:
+        lines = [line.strip() for line in block.split("\n") if line.strip()]
+        if lines and _HINT_HEADER.match(lines[0]):
+            lines = lines[1:]
+        label: str | None = None
+        buffer: list[str] = []
+
+        def flush() -> None:
+            nonlocal label, buffer
+            if label is not None:
+                entries.append((label, "\n".join(buffer).strip()))
+            label = None
+            buffer = []
+
+        for line in lines:
+            match = _NOTE_ITEM.match(line)
+            if match:
+                flush()
+                label = match.group(1)
+                if match.group(2).strip():
+                    buffer.append(match.group(2).strip())
+            elif label is None:
+                entries.append(("", line))
+            else:
+                buffer.append(line)
+        flush()
+    return entries
+
+
+def _append_larsen_problem(item: ResolvedProblem, lines: list[str], number: int) -> None:
     lines.append("%--------------------------------------------------")
     lines.append(f"% SOURCE: {_source(item)}")
     if item.ref.parts:
@@ -179,37 +594,110 @@ def _append_problem(item: ResolvedProblem, lines: list[str], number: int) -> Non
         body = item.local_body if item.status == "local" else (item.match.text if item.match else "")
         if _needs_todo(item, body):
             lines.append("% TODO: check against figure")
-    lines.append(rf"\section*{{{escape_latex(_section_heading(item, number))}}}")
+    lines.append(r"\section*{" + _larsen_heading(item, number) + "}")
     if item.status == "unresolved":
         lines.append(r"\noindent Problem not found.")
     else:
-        if body.strip():
-            lines.extend(_render_body(body))
-        visible = [
-            attachment
-            for attachment in item.attachments
-            if (attachment.kind or "").lower() != "region"
-        ]
-        figures = [attachment for attachment in visible if _is_figure(attachment)]
-        figure_ids = {id(attachment) for attachment in figures}
-        others = [attachment for attachment in visible if id(attachment) not in figure_ids]
-        for attachment in figures:
-            lines.extend(_render_figure(attachment))
-        for attachment in others:
-            lines.extend(_render_block(attachment))
+        prose, givens = _partition_body(body)
+        if prose.strip():
+            lines.extend(_render_body(prose, style="larsen"))
+        _append_attachments(item, lines)
+        if givens:
+            lines.extend(_render_givens(givens))
     lines.append("")
-    lines.append(r"\sol")
+    lines.append(r"\begin{solution}")
+    lines.append("")
+    lines.append(r"\end{solution}")
 
 
 def _append_missing(raw: str, lines: list[str], number: int) -> None:
-    """Keep a citation that never became a problem ref on the sheet."""
     label = escape_latex(raw.strip() or "unresolved")
     lines.append("%--------------------------------------------------")
     lines.append(f"% UNRESOLVED: {label}")
-    lines.append(rf"\section*{{{escape_latex(f'Problem {number} ({raw.strip() or "unresolved"})')}}}")
+    lines.append(r"\section*{" + escape_latex(f"Problem {number} ({raw.strip() or 'unresolved'})") + "}")
     lines.append(r"\noindent Problem not found.")
     lines.append("")
-    lines.append(r"\sol")
+    lines.append(r"\begin{solution}")
+    lines.append("")
+    lines.append(r"\end{solution}")
+
+
+def _larsen_heading(item: ResolvedProblem, number: int) -> str:
+    return f"Problem {number} ({_cite_label(item)})"
+
+
+def _cite_label(item: ResolvedProblem) -> str:
+    ref = item.ref
+    core = _number_core(ref)
+    if not core:
+        core = escape_latex(ref.raw)
+    book = _book_label(ref.raw)
+    head = f"{book} {core}".strip() if book else core
+    page = ref.page
+    if isinstance(page, tuple) and len(page) == 2:
+        head += rf", pp.\ {page[0]}--{page[1]}"
+    elif isinstance(page, int):
+        head += rf", p.\ {page}"
+    if ref.parts:
+        head += ", parts " + _parts_phrase(ref.parts)
+    return head
+
+
+def _book_label(raw: str) -> str:
+    match = _BOOK_PAGE.match(raw.strip())
+    if match is None:
+        return ""
+    book = " ".join(match.group(1).split())
+    if not book or book.split()[0].lower() in _SKIP_BOOK:
+        return ""
+    return escape_latex(book)
+
+
+def _number_core(ref: object) -> str:
+    if getattr(ref, "role", "") == "local" and getattr(ref, "local_id", None):
+        return str(ref.local_id)
+    if (
+        getattr(ref, "role", "") == "conceptual"
+        and getattr(ref, "section", None) is None
+        and getattr(ref, "number", None) is not None
+    ):
+        number = str(ref.number)
+    else:
+        bits: list[str] = []
+        if getattr(ref, "chapter", None) is not None:
+            bits.append(str(ref.chapter))
+        if getattr(ref, "section", None) is not None:
+            bits.append(str(ref.section))
+        if getattr(ref, "number", None) is not None:
+            bits.append(str(ref.number))
+        number = ".".join(bits)
+    variant = str(getattr(ref, "variant", "") or "").strip()
+    role = str(getattr(ref, "role", "") or "")
+    if number and role in _NUMBER_ONLY_ROLES and not variant:
+        return number
+    if number:
+        return f"{_role_label(ref)} {number}".strip()
+    return ""
+
+
+def _parts_phrase(parts: tuple[str, ...]) -> str:
+    shown = [f"({part})" for part in parts]
+    if len(shown) == 1:
+        return shown[0]
+    if len(shown) == 2:
+        return f"{shown[0]} and {shown[1]}"
+    return ", ".join(shown[:-1]) + f", and {shown[-1]}"
+
+
+def _role_word(ref: object) -> str:
+    role = str(getattr(ref, "role", "") or "problem")
+    if role == "question":
+        return "Question"
+    if role == "example":
+        return "Example"
+    if role == "exercise":
+        return "Exercise"
+    return "Problem"
 
 
 def _needs_todo(item: ResolvedProblem, body: str) -> bool:
@@ -223,7 +711,68 @@ def _needs_todo(item: ResolvedProblem, body: str) -> bool:
     )
 
 
-def _render_body(text: str) -> list[str]:
+def _partition_body(text: str) -> tuple[str, list[str]]:
+    kept: list[str] = []
+    givens: list[str] = []
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if _GIVEN.match(line):
+            givens.append(line.strip())
+        else:
+            kept.append(line)
+    return "\n".join(kept), givens
+
+
+def _render_givens(lines_in: list[str]) -> list[str]:
+    equations: list[str] = []
+    for line in lines_in:
+        match = _GIVEN.match(line)
+        if match is None:
+            continue
+        body = match.group(1).strip().rstrip(".")
+        for piece in _split_csv(body):
+            if "=" not in piece:
+                continue
+            left, right = piece.split("=", 1)
+            equations.append(f"{_align_side(left)} &= {_align_side(right)}")
+    if not equations:
+        return []
+    rows = ["", r"\begin{align*}"]
+    for index in range(0, len(equations), 2):
+        chunk = equations[index : index + 2]
+        shown = []
+        for offset, equation in enumerate(chunk):
+            last = index + offset == len(equations) - 1
+            shown.append(equation if last else equation + ",")
+        rows.append(" & ".join(shown) + r" \\")
+    rows.append(r"\end{align*}")
+    return rows
+
+
+def _align_side(text: str) -> str:
+    return _promote(text.strip()).replace("$", "")
+
+
+def _split_csv(text: str) -> list[str]:
+    pieces: list[str] = []
+    current: list[str] = []
+    depth = 0
+    for char in text:
+        if char == "(":
+            depth += 1
+        elif char == ")" and depth:
+            depth -= 1
+        if char == "," and depth == 0:
+            pieces.append("".join(current).strip())
+            current = []
+            continue
+        current.append(char)
+    tail = "".join(current).strip()
+    if tail:
+        pieces.append(tail)
+    return pieces
+
+
+def _render_body(text: str, style: str = "larsen") -> list[str]:
     split = _split_subparts(text)
     if split is None:
         return _prose_lines(text, wrap=True)
@@ -231,16 +780,22 @@ def _render_body(text: str) -> list[str]:
     rows: list[str] = []
     if intro.strip():
         rows.extend(_prose_lines(intro, wrap=True))
-    for letter, part in parts:
-        if rows:
-            rows.append("")
-        rows.extend(_prefix_first(f"({letter}) ", _prose_lines(part, wrap=True)))
+        rows.append("")
+    if style == "cover":
+        rows.append(r"\begin{enumerate}[label=(\alph*), leftmargin=*]")
+        indent = "  "
+    else:
+        rows.append(r"\begin{enumerate}")
+        indent = ""
+    for label, part in parts:
+        rows.extend(_prefix_first(indent + r"\item[(" + label + ")] ", _prose_lines(part, wrap=True)))
+    rows.append(r"\end{enumerate}")
     return rows
 
 
 def _prefix_first(prefix: str, prose: list[str]) -> list[str]:
     if not prose:
-        return [prefix]
+        return [prefix.rstrip()]
     head, *tail = prose
     return [prefix + head, *tail]
 
@@ -269,38 +824,63 @@ def _split_subparts(text: str) -> tuple[str, list[tuple[str, str]]] | None:
 def _split_part_lines(text: str) -> tuple[str, list[tuple[str, str]]] | None:
     intro: list[str] = []
     items: list[tuple[str, str]] = []
-    letter: str | None = None
+    label: str | None = None
     buffer: list[str] = []
     found = False
     for line in text.split("\n"):
-        match = _LINE_PART.match(line)
-        if match is None:
-            if letter is None:
+        matched = _part_match(line)
+        if matched is None:
+            if label is None:
                 intro.append(line)
             elif line.strip():
                 buffer.append(line.strip())
             continue
         found = True
-        if letter is None:
+        if label is None:
             intro.extend(buffer)
         else:
-            items.append((letter, " ".join(buffer).strip()))
-        letter = match.group(1).lower()
-        buffer = [match.group(2).strip()] if match.group(2).strip() else []
-    if letter is not None:
-        items.append((letter, " ".join(buffer).strip()))
+            items.append((label, " ".join(buffer).strip()))
+        label, rest = matched
+        buffer = [rest.strip()] if rest.strip() else []
+    if label is not None:
+        items.append((label, " ".join(buffer).strip()))
     if not found:
         return None
     return "\n".join(intro).strip(), items
 
 
+def _part_match(line: str) -> tuple[str, str] | None:
+    grouped = _LINE_GROUP.match(line)
+    if grouped:
+        return f"{grouped.group(1).lower()}--{grouped.group(2).lower()}", grouped.group(3)
+    listed = _LINE_LIST.match(line)
+    if listed:
+        letters = [part.strip().lower() for part in listed.group(1).split(",")]
+        label = f"{letters[0]}--{letters[-1]}" if _contiguous(letters) else ",".join(letters)
+        return label, listed.group(2)
+    match = _LINE_PART.match(line)
+    if match:
+        return match.group(1).lower(), match.group(2)
+    return None
+
+
+def _contiguous(letters: list[str]) -> bool:
+    if len(letters) < 2 or any(len(letter) != 1 for letter in letters):
+        return False
+    codes = [ord(letter) for letter in letters]
+    return codes == list(range(codes[0], codes[0] + len(codes)))
+
+
 def _prose_lines(text: str, wrap: bool) -> list[str]:
-    escaped = escape_latex(text.strip("\n"))
-    if not wrap:
-        return escaped.split("\n")
     lines: list[str] = []
-    for line in escaped.split("\n"):
-        lines.extend(_wrap_lines(line))
+    for line in text.strip("\n").split("\n"):
+        if not line.strip():
+            lines.append("")
+            continue
+        rendered = _line_text(line.strip())
+        lines.extend(_wrap_lines(rendered) if wrap else [rendered])
+    while lines and lines[-1] == "":
+        lines.pop()
     return lines
 
 
@@ -319,6 +899,33 @@ def _wrap_lines(text: str, width: int = 100) -> list[str]:
     if current:
         lines.append(current)
     return lines
+
+
+def _append_attachments(item: ResolvedProblem, lines: list[str]) -> None:
+    visible = [
+        attachment
+        for attachment in item.attachments
+        if (attachment.kind or "").lower() != "region"
+    ]
+    figures = [attachment for attachment in visible if _is_figure(attachment)]
+    figure_ids = {id(attachment) for attachment in figures}
+    others = [attachment for attachment in visible if id(attachment) not in figure_ids]
+    for attachment in figures:
+        lines.extend(_render_figure(attachment))
+    for attachment in others:
+        lines.extend(_render_block(attachment))
+
+
+def _needs_tables(items: list[ResolvedProblem]) -> bool:
+    return any(
+        (attachment.kind or "").lower() in _TABLE_KINDS and (attachment.text or "").strip()
+        for item in items
+        for attachment in item.attachments
+    )
+
+
+def _needs_graphics(items: list[ResolvedProblem]) -> bool:
+    return any(_is_figure(attachment) and attachment.image_path for item in items for attachment in item.attachments)
 
 
 def _is_figure(attachment: Attachment) -> bool:
@@ -340,7 +947,7 @@ def _render_figure(attachment: Attachment) -> list[str]:
     if caption:
         if image:
             lines.append("")
-        lines.append(r"{\small " + escape_latex(caption) + "}")
+        lines.append(r"{\small " + _promote(caption) + "}")
     if text and text not in caption:
         lines.extend(_prose_lines(attachment.text or "", wrap=True))
     lines.append(r"\end{center}")
@@ -367,13 +974,12 @@ def _figure_label(attachment: Attachment) -> str:
         return "Table crop."
     if kind in {"drawing", "image", "graphic", "plot"} and not attachment.numbers:
         return "Figure crop."
-    word = "Figure"
     numbers = ".".join(attachment.numbers)
     if numbers:
-        return f"{word} {numbers}."
+        return f"Figure {numbers}."
     if attachment.name:
-        return f"{word} {attachment.name}."
-    return f"{word}."
+        return f"Figure {attachment.name}."
+    return "Figure."
 
 
 def _render_block(attachment: Attachment) -> list[str]:
@@ -387,13 +993,12 @@ def _render_block(attachment: Attachment) -> list[str]:
     if text.strip():
         prose = _prose_lines(text, wrap=True)
         heading = escape_latex(_block_heading(attachment))
-        lines = ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", prose)]
-        return lines
+        return ["", *_prefix_first(r"\noindent\textit{" + heading + r".} ", prose)]
     return ["", rf"\noindent\includegraphics[width=\linewidth]{{{image}}}"]
 
 
 def _render_table(attachment: Attachment) -> list[str]:
-    """Booktabs when cell text is present. A crop is only for a table image."""
+    """Booktabs for extracted cells. A crop is only for a table that has no cells."""
     text = attachment.text or ""
     if not text.strip():
         if _image_path(attachment):
@@ -401,29 +1006,46 @@ def _render_table(attachment: Attachment) -> list[str]:
         return []
     title = escape_latex(_table_title(attachment))
     rows = _table_rows(text)
-    lines = ["", r"\begin{center}", r"\tabtitle{" + title + "}"]
+    lines = ["", r"\begin{center}", r"\begin{tabular}{" + (_colspec(rows) if rows else "c") + "}"]
     if rows is None:
+        lines = ["", r"\begin{center}"]
+        if title:
+            lines.append(r"\textbf{" + title + r"}\\")
         lines.extend(_prose_lines(text, wrap=True))
         lines.append(r"\end{center}")
         return lines
-    lines.append(r"\begin{tabular}{" + ("c" * len(rows[0])) + "}")
+    width = len(rows[0])
+    if title:
+        lines.append(rf"\multicolumn{{{width}}}{{c}}{{\textbf{{{title}}}}}\\")
     lines.append(r"\toprule")
-    lines.append(_table_row(rows[0]))
-    lines.append(r"\midrule")
-    for row in rows[1:]:
-        lines.append(_table_row(row))
+    if len(rows) == 1:
+        lines.append(_table_row(rows[0]))
+    else:
+        lines.append(_table_row(rows[0]))
+        lines.append(r"\midrule")
+        for row in rows[1:]:
+            lines.append(_table_row(row))
     lines.append(r"\bottomrule")
     lines.append(r"\end{tabular}")
     lines.append(r"\end{center}")
     return lines
 
 
+def _colspec(rows: list[list[str]]) -> str:
+    width = len(rows[0])
+    spec: list[str] = []
+    for column in range(width):
+        longest = max(len(row[column]) if column < len(row) else 0 for row in rows)
+        spec.append("l" if column == 0 and longest > 18 else "c")
+    return "".join(spec)
+
+
 def _table_row(cells: list[str]) -> str:
-    return " & ".join(escape_latex(cell) for cell in cells) + r"\\"
+    return " & ".join(_promote(cell) for cell in cells) + r"\\"
 
 
 def _table_rows(text: str) -> list[list[str]] | None:
-    """Rows of cells. A prose caption is not a grid and stays out of a tabular."""
+    """Rows of cells. Uneven rows are padded so an attached table is not dropped."""
     normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     lines = [line.strip() for line in normalized.split("\n") if line.strip()]
     if len(lines) < 2:
@@ -438,13 +1060,13 @@ def _table_rows(text: str) -> list[list[str]] | None:
             cells = [cell.strip() for cell in re.split(r" {2,}", line) if cell.strip()]
         else:
             cells = line.split()
-        if len(cells) < 2:
+        if len(cells) < 1:
             return None
         rows.append(cells)
-    width = len(rows[0])
-    if any(len(row) != width for row in rows):
+    if all(len(row) < 2 for row in rows):
         return None
-    return rows
+    width = max(len(row) for row in rows)
+    return [row + [""] * (width - len(row)) for row in rows]
 
 
 def _table_title(attachment: Attachment) -> str:
@@ -473,38 +1095,6 @@ def _image_path(attachment: Attachment) -> str:
     if not attachment.image_path:
         return ""
     return attachment.image_path.replace("\\", "/")
-
-
-def _section_heading(item: ResolvedProblem, number: int) -> str:
-    return f"Problem {number} ({_label(item)})"
-
-
-def _label(item: ResolvedProblem) -> str:
-    ref = item.ref
-    if ref.role == "local" and ref.local_id:
-        core = ref.local_id
-    else:
-        if ref.role == "conceptual" and ref.section is None and ref.number is not None:
-            number = str(ref.number)
-        else:
-            bits: list[str] = []
-            if ref.chapter is not None:
-                bits.append(str(ref.chapter))
-            if ref.section is not None:
-                bits.append(str(ref.section))
-            if ref.number is not None:
-                bits.append(str(ref.number))
-            number = ".".join(bits)
-        variant = (ref.variant or "").strip()
-        if number and ref.role in _NUMBER_ONLY_ROLES and not variant:
-            core = number
-        elif number:
-            core = f"{_role_label(ref)} {number}".strip()
-        else:
-            core = ref.raw
-    if ref.parts:
-        core = f"{core} ({', '.join(ref.parts)})"
-    return core
 
 
 def _role_label(ref: object) -> str:
@@ -540,3 +1130,4 @@ def _source(item: ResolvedProblem) -> str:
     leaf = ref.number if ref.number is not None else ".".join(item.match.numbers)
     bits.append(f"{_role_label(ref)} {leaf}".strip())
     return ", ".join(bits)
+

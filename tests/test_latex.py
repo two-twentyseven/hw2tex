@@ -31,13 +31,16 @@ def test_cli_reads_both_pdfs_and_is_deterministic(fixtures, sentences, tmp_path:
     assert left == right
     text = left.decode("utf-8")
     assert r"\documentclass[11pt]{article}" in text
-    assert r"\usepackage{amsmath,amssymb}" in text
+    assert r"\usepackage{amsmath,amssymb,amsthm}" in text
     assert r"\usepackage{booktabs}" in text
     assert r"\usepackage{graphicx}" in text
+    assert r"\usepackage{enumitem}" in text
     assert "margin=1in" in text
     assert r"\maketitle" in text
-    assert r"\sol" in text
-    assert r"\begin{solution}" not in text
+    assert r"\newcommand{\E}{\mathbb{E}}" in text
+    assert r"\newcommand{\bhat}{\hat{\beta}}" in text
+    assert r"\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}" in text
+    assert r"\begin{solution}" in text
     assert sentences.QUESTION_911 in text
     assert sentences.EXAMPLE_911 in text
     assert sentences.EXAMPLE_912 not in text
@@ -65,7 +68,8 @@ def test_unresolved_placeholder_without_a_pdf() -> None:
     assert "% UNRESOLVED: 9.1.2" in text
     assert r"\section*{Problem 1 (9.1.2)}" in text
     assert "Problem not found." in text
-    assert r"\sol" in text
+    assert r"\begin{solution}" in text
+    assert r"\sol" not in text
 
 
 def test_overleaf_sheet_matches_golden_layout() -> None:
@@ -79,27 +83,34 @@ def test_overleaf_sheet_matches_golden_layout() -> None:
     assert r"\author{Your Name}" in first
     assert r"\date{Due Friday}" in first
     assert r"\maketitle" in first
-    assert r"\section*{Problem 1 (3.2.5 (a, b))}" in first
+    assert r"\noindent Relevant sections in textbook: 3.2, 9.9.\\" in first
+    assert r"Relevant lecture notes: Lecture 1." in first
+    assert r"\section*{Problem 1 (3.2.5, p.\ 123, parts (a) and (b))}" in first
     assert r"\section*{Problem 2 (9.9.4)}" in first
     assert r"\section*{Problem 3 (Section banana: 5)}" in first
+    assert r"\section*{Relevant" not in first
     assert r"\includegraphics[width=\linewidth]{figures/p3-2-5.png}" in first
     assert "figures/table-4-2.png" not in first
-    assert r"\begin{center}" in first
-    assert r"\tabtitle{Table 4.2}" in first
+    assert r"\multicolumn{2}{c}{\textbf{Table 4.2}}" in first
     assert r"\begin{tabular}{cc}" in first
     assert r"\toprule" in first
     assert r"\midrule" in first
     assert r"\bottomrule" in first
-    assert "(a) Use the first bound carefully." in first
-    assert "(b) Use the second bound." in first
+    assert r"\begin{enumerate}" in first
+    assert r"\item[(a)] Use the first bound carefully." in first
+    assert r"\item[(b)] Use the second bound." in first
+    assert r"\noindent\emph{Note:}" in first
+    assert r"\begin{align*}" in first
+    assert r"n &= 4" in first
     assert "Theorem 2.1 (Mean)" in first
-    assert r"\sol" in first
-    assert r"\begin{solution}" not in first
+    assert r"\begin{solution}" in first
+    assert r"\newenvironment{solution}{\par\medskip\noindent\textbf{Solution.}\ }{\par\medskip}" in first
     assert "% TODO: check against figure" in first
     assert "% SOURCE: Textbook p. 123, Section 3.2, Problem 5" in first
     assert "NEAR_TEXT_MUST_NOT_APPEAR" not in first
     assert "Do (a) and (b) only" in first
     assert "Problem not found." in first
+    assert first.split(r"\section*{Problem 1")[1].split(r"\section*{Problem 2")[0].count("Problem not found.") == 0
 
 
 def _layout_document() -> str:
@@ -111,9 +122,11 @@ def _layout_document() -> str:
         printed_page=123,
         text=(
             "Compute 100% of a_b where π ≤ 2.\n"
-            "Do (a) and (b) only.\n\n"
+            "Do (a) and (b) only.\n"
+            "Note: synthetic bound note.\n\n"
             "(a) Use the first bound carefully.\n"
-            "(b) Use the second bound."
+            "(b) Use the second bound.\n"
+            "Given: n = 4, s = 1."
         ),
         bbox=(0.0, 0.0, 10.0, 10.0),
     )
@@ -165,9 +178,115 @@ def _layout_document() -> str:
     )
     parsed = ParseResult(
         refs=[],
-        unresolved=["Section banana: 5"],
+        unresolved=[
+            "Relevant sections in textbook: 3.2, 9.9.",
+            "Relevant lecture notes: Lecture 1.",
+            "Section banana: 5",
+        ],
         course="Synthetic Algebra",
         title="Homework 2",
         due="Friday",
     )
     return render_latex([problem, missing], parsed=parsed)
+
+
+def test_verstraete_cover_matches_golden_layout() -> None:
+    """A 154 cover lists chapter questions, keeps the local problem, and records real notes."""
+    first = _verstraete_document()
+    second = _verstraete_document()
+    assert first == second
+    golden = Path(__file__).parent.joinpath("golden", "verstraete.tex").read_text(encoding="utf-8")
+    assert first == golden
+    assert r"\setlength{\parindent}{0pt}" in first
+    assert r"\setlength{\parskip}{0.5em}" in first
+    assert r"\begin{center}" in first
+    assert r"{\large\bfseries Math 154, Fall 2026, Prof.\ Ada}\\[0.3em]" in first
+    assert r"{\Large\bfseries Homework \#4, Due Friday October 23, 2026}" in first
+    assert r"\maketitle" not in first
+    assert r"\textbf{Chapter 3 \#} 3.1, 3.4$^*$, 3.8\\" in first
+    assert "and Problem H-401 below." in first
+    assert r"\textbf{Problem H-401.}" in first
+    assert r"\begin{enumerate}[label=(\alph*), leftmargin=*]" in first
+    assert r"\item[(a--d)] Do Question 3.3(a,b,c,d) from the book." in first
+    assert "local sheet sentence" in first
+    assert "listed-question-body" not in first
+    assert r"\noindent\textbf{Question 3.3.}" in first
+    assert "pulled-question-body" in first
+    cover, question = first.split(r"\textbf{Problem H-401.}", 1)[1].split(
+        r"\noindent\textbf{Question 3.3.}", 1
+    )
+    assert r"\sol" not in cover
+    assert r"\begin{solution}" not in cover
+    assert r"\sol" in question
+    assert r"$^*\textbf{Notes:}" in first
+    assert r"\begin{description}[leftmargin=1.5em, style=nextline]" in first
+    assert r"\item[3.4:]" in first
+    assert "Keep the sheet hint beside the starred number." in first
+    assert r"\begin{itemize}[leftmargin=*]" in first
+    assert r"\item[(a)] Use the walk length that was written on the sheet." in first
+    assert "Problem not found." not in first
+
+
+def _verstraete_document() -> str:
+    def question(number: int, raw: str, body: str) -> ResolvedProblem:
+        return ResolvedProblem(
+            ref=ProblemRef(3, None, number, "question", (), None, raw, None),
+            status="resolved",
+            match=IndexedObject(
+                role="question",
+                numbers=("3", str(number)),
+                name=None,
+                page=1,
+                printed_page=1,
+                text=body,
+                bbox=(0.0, 0.0, 1.0, 1.0),
+            ),
+            attachments=[],
+            near=[],
+            local_body="",
+        )
+
+    listed = [
+        question(1, "3.1", "listed-question-body"),
+        question(4, "3.4*", "listed-question-body"),
+        question(8, "3.8", "listed-question-body"),
+    ]
+    local = ResolvedProblem(
+        ref=ProblemRef(None, None, None, "local", (), None, "Problem H-401.", "H-401"),
+        status="local",
+        match=None,
+        attachments=[],
+        near=[],
+        local_body=(
+            "All parts of this problem are a local sheet sentence.\n"
+            "(a-d) Do Question 3.3(a,b,c,d) from the book.\n"
+            "(e) Name the center."
+        ),
+    )
+    pulled = ResolvedProblem(
+        ref=ProblemRef(3, None, 3, "question", ("a", "b", "c", "d"), None, "Question 3.3(a,b,c,d)", None),
+        status="resolved",
+        match=IndexedObject(
+            role="question",
+            numbers=("3", "3"),
+            name=None,
+            page=2,
+            printed_page=2,
+            text="pulled-question-body",
+            bbox=(0.0, 0.0, 1.0, 1.0),
+        ),
+        attachments=[],
+        near=[],
+        local_body="",
+    )
+    parsed = ParseResult(
+        refs=[],
+        unresolved=[
+            "3.4: Keep the sheet hint beside the starred number.",
+            "3.3: (a) Use the walk length that was written on the sheet.",
+        ],
+        course="Math 154, Fall 2026, Prof. Ada",
+        title="Homework 4",
+        due="Friday October 23, 2026",
+    )
+    return render_latex([*listed, local, pulled], parsed=parsed)
