@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hw2tex preview</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <style>
+    :root {
+      --ink: #1c1c1c;
+      --link: #0b3d91;
+      --toolbar: #f7f4ee;
+      --line: #ddd6c8;
+      --desk: #e4dfd4;
+      --source: #fbfaf7;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      color: var(--ink);
+      font-family: Georgia, "Iowan Old Style", Palatino, serif;
+      display: flex;
+      flex-direction: column;
+      min-height: 100%;
+    }
+    a { color: var(--link); }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem 1rem;
+      flex-wrap: wrap;
+      padding: 0.55rem 1rem;
+      background: var(--toolbar);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 700; text-decoration: none; }
+    .toolbar label { font-size: 0.95rem; }
+    .toolbar select {
+      font: inherit;
+      padding: 0.2rem 0.35rem;
+      max-width: min(36rem, 100%);
+    }
+    .hint { margin: 0; color: #4d463c; font-size: 0.92rem; }
+    #status { color: #7a2e0e; font-size: 0.92rem; }
+    .split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .pane { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+    .pane-label {
+      margin: 0;
+      padding: 0.35rem 0.9rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.01em;
+      color: #5c564c;
+      background: #f3efe6;
+      border-bottom: 1px solid var(--line);
+    }
+    .source-pane { background: var(--source); border-right: 1px solid var(--line); }
+    .preview-pane { background: var(--desk); }
+    .pane-body { flex: 1; overflow: auto; min-height: 0; }
+    #source {
+      margin: 0;
+      padding: 0.9rem 1rem 2.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      white-space: pre;
+      tab-size: 2;
+    }
+    .paper {
+      background: #fff;
+      color: var(--ink);
+      width: min(46rem, calc(100% - 2rem));
+      min-height: calc(100% - 2.4rem);
+      margin: 1.2rem auto;
+      padding: 1.6rem 1.8rem 2.4rem;
+      box-shadow: 0 1px 3px rgba(40, 30, 10, 0.12);
+      line-height: 1.45;
+      font-size: 1.02rem;
+    }
+    .runhead {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      font-size: 0.92rem;
+      padding-bottom: 0.28rem;
+      border-bottom: 1px solid #222;
+      margin-bottom: 1rem;
+    }
+    .maketitle, .center, p.center { text-align: center; }
+    .maketitle { margin: 0.2rem 0 1rem; }
+    .sheet-title { font-size: 1.45rem; margin-top: 0.35rem; }
+    .sheet-author, .sheet-date { margin-top: 0.35rem; }
+    .left, p.left { text-align: left; }
+    .right, p.right { text-align: right; }
+    .large { font-size: 1.15rem; }
+    .Large { font-size: 1.45rem; }
+    .LARGE { font-size: 1.7rem; }
+    .small, .smallcaps { font-size: 0.85rem; }
+    .huge, .Huge { font-size: 1.85rem; }
+    .bold { font-weight: 700; }
+    .italic { font-style: italic; }
+    .tt, code.unknown {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+    code.unknown { background: #f4f1ea; padding: 0.05em 0.25em; }
+    .uline { text-decoration: underline; text-underline-offset: 0.12em; }
+    p { margin: 0.35em 0; }
+    h2, h3, h4 {
+      font-family: Palatino, Georgia, serif;
+      line-height: 1.25;
+      margin: 1.05em 0 0.3em;
+    }
+    h2 { font-size: 1.15rem; }
+    h3 { font-size: 1.05rem; }
+    h4 { font-size: 1rem; }
+    p.spread { display: flex; align-items: baseline; gap: 0.35em; }
+    .hfill { flex: 1 1 auto; min-width: 0.8em; }
+    .blank {
+      display: inline-block;
+      border-bottom: 1px solid #222;
+      min-width: 4cm;
+      height: 0.95em;
+      vertical-align: baseline;
+    }
+    .hspace { display: inline-block; }
+    hr.texrule { border: 0; border-top: 1px solid #222; margin: 0.65em 0; }
+    hr.texrule.heavy { border-top-width: 2px; }
+    hr.texrule.light { border-top-width: 1px; }
+    .space.smallskip { height: 0.35em; }
+    .space.medskip { height: 0.75em; }
+    .space.bigskip { height: 1.2em; }
+    ol.texlist, ul.texlist { list-style: none; padding: 0; margin: 0.35em 0 0.6em; }
+    ol.texlist li, ul.texlist li { margin: 0.22em 0; padding-left: 2.15em; text-indent: -2.15em; }
+    blockquote { margin: 0.55em 0 0.55em 1.3em; }
+    .solution {
+      margin: 0.85em 0 1rem;
+      border-top: 1px solid #222;
+      border-bottom: 1px solid #222;
+      padding: 0.4em 0 0.5em;
+    }
+    .sol-label { font-weight: 700; }
+    .sol-body { margin-left: 1.15em; }
+    .sol-body > p:first-child { margin-top: 0.15em; }
+    table.booktabs { border-collapse: collapse; margin: 0.8em 0 1em; max-width: 100%; }
+    table.booktabs td { padding: 0.28em 1.05em 0.28em 0; vertical-align: baseline; }
+    table.booktabs tr.toprule td { border-top: 2px solid #111; }
+    table.booktabs tr.midrule td,
+    table.booktabs tr.hline td,
+    table.booktabs tr.cmidrule td { border-top: 1px solid #111; }
+    table.booktabs tr.bottomrule td { border-bottom: 2px solid #111; }
+    table.booktabs tr.addspace td { padding-top: 0.7em; }
+    .fig-missing, .unknown-env {
+      border: 1px dashed #8a8172;
+      background: #faf7f1;
+      padding: 0.45em 0.65em;
+      margin: 0.55em 0;
+    }
+    .env-label, .fig-missing {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+    }
+    .math-fallback {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+      background: #f4f1ea;
+      padding: 0.08em 0.28em;
+      white-space: pre-wrap;
+    }
+    .math-fallback.display, .katex-display { display: block; margin: 0.7em 0; overflow-x: auto; }
+    .preview-error { color: #7a2e0e; }
+    .katex { font-size: 1.05em; }
+    @media (max-width: 800px) {
+      .split { grid-template-columns: 1fr; grid-template-rows: minmax(16rem, 40vh) minmax(24rem, auto); }
+      .source-pane { border-right: 0; border-bottom: 1px solid var(--line); }
+      body { height: auto; }
+      .paper { width: calc(100% - 1.2rem); }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <a class="brand" href="index.html">hw2tex</a>
+    <label for="sheet">Example sheet</label>
+    <select id="sheet"></select>
+    <p class="hint">Source and a browser typeset view. Math uses KaTeX; this is not pdfLaTeX.</p>
+    <span id="status" role="status"></span>
+  </header>
+  <div class="split">
+    <section class="pane source-pane" aria-label="LaTeX source">
+      <h2 class="pane-label" id="source-name">examples/case-01.tex</h2>
+      <div class="pane-body"><pre id="source"></pre></div>
+    </section>
+    <section class="pane preview-pane" aria-label="Typeset preview">
+      <h2 class="pane-label">Typeset preview</h2>
+      <div class="pane-body"><article class="paper" id="paper"></article></div>
+    </section>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>
