@@ -35,6 +35,8 @@ _MODE = re.compile(
 )
 _CHAPTER = re.compile(r"^Chapter\s+(\d+)\b", re.I)
 _SECTION = re.compile(r"^(\d+)\.(\d+)\s+\S")
+# Larsen problem labels are "11.3.1." with a trailing period and no role word.
+_BARE_TRIPLE = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.(?!\d)\s*(.*)$")
 _NAMED = re.compile(r"^([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,4}'s\s+Theorem)\.?$")
 _CONTENT_ROLES = {
     "question",
@@ -67,7 +69,7 @@ def index_textbook(
         if loaded is not None:
             return loaded
     document = read_pdf(pdf_path, page_offset=book.page_offset)
-    objects = _index_lines(document.pages)
+    objects = _index_lines(document.pages, book.default_role)
     index = _with_lookup(
         TextbookIndex(
             path=pdf_path,
@@ -81,11 +83,11 @@ def index_textbook(
     return index
 
 
-def _index_lines(pages: tuple) -> list[IndexedObject]:
+def _index_lines(pages: tuple, default_role: str = "problem") -> list[IndexedObject]:
     lines: list[TextLine] = [line for page in pages for line in page.lines]
     heights = {page.number: page.height for page in pages}
     graphics = {page.number: page.graphics for page in pages}
-    kinds = [_classify(line.text) for line in lines]
+    kinds = [_classify(line.text, default_role) for line in lines]
     chapter: int | None = None
     objects: list[IndexedObject] = []
     index = 0
@@ -114,7 +116,7 @@ def _index_lines(pages: tuple) -> list[IndexedObject]:
     return objects
 
 
-def _classify(text: str) -> tuple[str, object]:
+def _classify(text: str, default_role: str = "problem") -> tuple[str, object]:
     label = _LABEL.match(text)
     if label:
         role, base_name = _normalize_role(label.group(1))
@@ -130,6 +132,11 @@ def _classify(text: str) -> tuple[str, object]:
     if _SECTION.match(text):
         # "5.2 Hall's Theorem" and "2.1 Basic Theorems" are headings, not entries.
         return ("heading", int(_SECTION.match(text).group(1)))  # type: ignore[union-attr]
+    bare = _BARE_TRIPLE.match(text)
+    if bare:
+        role = default_role if default_role in _CONTENT_ROLES else "problem"
+        numbers = (bare.group(1), bare.group(2), bare.group(3))
+        return ("label", (role, numbers, None, bare.group(4) or ""))
     named = _NAMED.match(text)
     if named:
         return ("label", ("theorem", (), named.group(1), ""))
@@ -251,7 +258,7 @@ def _union(boxes: list[BBox]) -> BBox:
 def _cache_path(pdf_path: Path, book: BookConfig, cache_dir: str | Path | None) -> Path:
     digest = hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
-    key = f"{digest}-{book.page_offset}-{book.numbering}-{code}"
+    key = f"{digest}-{book.page_offset}-{book.numbering}-{book.default_role}-{code}"
     directory = Path(cache_dir) if cache_dir is not None else Path(".cache") / "hw2tex"
     return directory / f"{key}.json"
 

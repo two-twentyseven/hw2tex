@@ -118,6 +118,49 @@ def test_local_body_is_kept(fixtures) -> None:
     assert item.match is None
 
 
+def test_period_ended_label_is_the_question_not_the_example(tmp_path) -> None:
+    """A book label like 11.3.1. is the question. Example 11.3.1. stays the example."""
+    import pymupdf as fitz
+
+    from hw2tex.config import BookConfig
+
+    pdf = tmp_path / "period-book.pdf"
+    document = fitz.open()
+    page = document.new_page(width=612, height=792)
+    page.insert_text((72, 80), "11.3.1. Count the orchard weights marked token-period-question.")
+    page.insert_text((72, 140), "Example 11.3.1. Worked mint marked token-period-example.")
+    page.insert_text((72, 200), "11.3 Section heading is not a problem.")
+    page.insert_text((72, 260), "11.3.2 stays a wrapped fragment token-not-a-label")
+    document.save(pdf)
+    document.close()
+
+    index = index_textbook(
+        pdf,
+        BookConfig(name="larsen", numbering="triple", page_offset=0, default_role="question"),
+        use_cache=False,
+    )
+    item = resolve_refs(parse_refs("page 1, question 11.3.1").refs, index)[0]
+    assert item.status == "resolved"
+    assert item.match is not None
+    assert item.match.role == "question"
+    assert item.match.numbers == ("11", "3", "1")
+    assert item.match.printed_page == 1
+    assert "token-period-question" in item.match.text
+    assert "token-period-example" not in item.match.text
+
+    example = resolve_refs(parse_refs("Example 11.3.1").refs, index)[0]
+    assert example.status == "resolved"
+    assert example.match is not None
+    assert example.match.role == "example"
+    assert "token-period-example" in example.match.text
+
+    wrong_page = resolve_refs(parse_refs("page 9, question 11.3.1").refs, index)[0]
+    assert wrong_page.status == "unresolved"
+    assert wrong_page.match is None
+    assert not any(obj.numbers == ("11", "3", "2") for obj in index.objects)
+    assert not any(obj.role == "question" and obj.numbers == ("11", "3") for obj in index.objects)
+
+
 def open_sheet(fixtures) -> str:
     from hw2tex.extract import read_pdf
 
