@@ -1,0 +1,46 @@
+# Generated homework output and Overleaf zip
+out/
+*.zip
+
+# Caches (textbook index, tooling)
+.cache/
+**/.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.uv/
+htmlcov/
+.coverage
+coverage.xml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+.env.*
+!.env.example
+credentials.json
+credentials*.json
+*.pem
+id_rsa
+id_ed25519
+
+# Real textbooks and homework PDFs. Synthetic fixture PDFs under a fixtures directory are allowed.
+*.pdf
+!fixtures/**/*.pdf
+!**/*fixtures*/**/*.pdf
+
+# Editor and OS
+.DS_Store
+*.swp
