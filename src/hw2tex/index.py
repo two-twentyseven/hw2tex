@@ -3,6 +3,10 @@
 ``index_textbook`` opens the PDF with the reader in ``hw2tex.extract``,
 keeps labeled questions, exercises, examples, theorems, lemmas, definitions,
 corollaries, figures, and tables, and ignores section headings.
+
+Objects are stored once. ``index.lookup[(role, numbers)]`` is that object
+list keyed by role and the exact number tuple, so a query does not scan
+the book. ``("9", "1", "1")`` and ``("9", "1", "10")`` are different keys.
 """
 
 from __future__ import annotations
@@ -64,11 +68,13 @@ def index_textbook(
             return loaded
     document = read_pdf(pdf_path, page_offset=book.page_offset)
     objects = _index_lines(document.pages)
-    index = TextbookIndex(
-        path=pdf_path,
-        page_offset=book.page_offset,
-        objects=objects,
-        page_count=len(document.pages),
+    index = _with_lookup(
+        TextbookIndex(
+            path=pdf_path,
+            page_offset=book.page_offset,
+            objects=objects,
+            page_count=len(document.pages),
+        )
     )
     if cache_path is not None:
         _save_cache(cache_path, index)
@@ -269,7 +275,9 @@ def _load_cache(path: Path, pdf_path: Path, book: BookConfig) -> TextbookIndex |
         objects = [_load_object(item) for item in payload["objects"]]
     except (OSError, KeyError, TypeError, json.JSONDecodeError):
         return None
-    return TextbookIndex(pdf_path, book.page_offset, objects, int(payload["page_count"]))
+    return _with_lookup(
+        TextbookIndex(pdf_path, book.page_offset, objects, int(payload["page_count"]))
+    )
 
 
 def _dump_object(obj: IndexedObject) -> dict[str, object]:
@@ -324,5 +332,29 @@ def _tuple4(raw: object) -> BBox:
     return (float(values[0]), float(values[1]), float(values[2]), float(values[3]))
 
 
-# Roles kept on the index. Headings never become objects.
-_ = _CONTENT_ROLES
+def _label_key(role: str, numbers: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
+    """Exact label key. Number parts stay strings, so 2.1 is not 2.10."""
+    return (role, tuple(numbers))
+
+
+def _build_lookup(
+    objects: list[IndexedObject],
+) -> dict[tuple[str, tuple[str, ...]], tuple[IndexedObject, ...]]:
+    grouped: dict[tuple[str, tuple[str, ...]], list[IndexedObject]] = {}
+    for obj in objects:
+        if obj.role not in _CONTENT_ROLES:
+            continue
+        grouped.setdefault(_label_key(obj.role, obj.numbers), []).append(obj)
+    return {key: tuple(group) for key, group in grouped.items()}
+
+
+def _with_lookup(index: TextbookIndex) -> TextbookIndex:
+    """Attach the role/number dict and point ``with_role`` at it."""
+    lookup = _build_lookup(index.objects)
+    index.lookup = lookup  # type: ignore[attr-defined]
+
+    def with_role(role: str, numbers: tuple[str, ...]) -> list[IndexedObject]:
+        return list(lookup.get(_label_key(role, numbers), ()))
+
+    index.with_role = with_role  # type: ignore[method-assign]
+    return index
