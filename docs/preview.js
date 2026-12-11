@@ -1005,6 +1005,11 @@
       this.pushBlock('<hr class="texrule">');
       return;
     }
+    if (name === "tabtitle") {
+      var tabCaption = this.takeGroup() || "";
+      this.pushBlock('<p class="tabtitle"><span class="italic">' + inlineHtml(tabCaption, this.meta) + "</span></p>");
+      return;
+    }
     if (name === "includegraphics") {
       this.takeOptional();
       var path = this.takeGroup() || "";
