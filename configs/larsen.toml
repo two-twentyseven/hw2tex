@@ -1,0 +1,5 @@
+name = "larsen"
+numbering = "triple"
+# Printed page = 1-based PDF page minus this offset.
+page_offset = 11
+default_role = "question"

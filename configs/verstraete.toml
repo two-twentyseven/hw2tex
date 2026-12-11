@@ -1,0 +1,4 @@
+name = "verstraete"
+numbering = "chapter_question"
+page_offset = 0
+default_role = "question"
